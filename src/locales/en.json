@@ -1,0 +1,527 @@
+{
+  "appName": "MUHAYYA",
+  "privacy": {
+    "title": "Privacy Policy",
+    "subtitle": "Your Privacy Is Part of Your Trust in Us.",
+    "introOpening": "At MUHAYYA, we place great importance on our users’ privacy and the protection of their data, and are committed to transparency in how data is collected, processed, and used. This policy explains our data-protection practices and the rights associated with them.",
+    "introLegalBasis": "This policy is guided by the Personal Data Protection Law (PDPL) and its Implementing Regulations, as appropriate to the nature of the project and the scope of its data processing.",
+    "referencesTitle": "Regulatory References — SDAIA",
+    "personalDataLawLink": "Personal Data Protection Law (PDPL)",
+    "implementingRegulationsLink": "Implementing Regulations of the PDPL",
+    "contentsTitle": "Table of Contents",
+    "updatedLabel": "Last updated:",
+    "lastUpdated": "November 25, 2026",
+    "contactLink": "Contact Us",
+    "externalNewTab": "Opens in a new tab",
+    "authorityIntro": "For more information about laws and regulations concerning Personal Data protection, please refer to the ",
+    "authorityLink": "Official website of the Saudi Data and Artificial Intelligence Authority (SDAIA)",
+    "sections": [
+      {
+        "title": "1. Scope of the Privacy Policy",
+        "paragraphs": [
+          "This policy applies to the data MUHAYYA handles when you use the platform, including account and facility data, assessments and reports, contact and support messages, and preferences saved in your browser.",
+          "This policy is applied in light of the academic project’s scope and the nature of the data used to develop the platform and test its functions."
+        ]
+      },
+      {
+        "title": "2. Entity Responsible for Data Processing",
+        "paragraphs": [
+          "MUHAYYA is a graduation project by Data Science students at Umm Al-Qura University. It aims to use artificial intelligence to support preliminary accessibility assessments of facilities.",
+          "The MUHAYYA project team manages the platform and related data within the project’s scope, oversees data collection, processing, and storage, and receives requests and inquiries concerning privacy and Personal Data protection."
+        ]
+      },
+      {
+        "title": "3. Personal Data We Collect",
+        "paragraphs": [
+          "The data MUHAYYA handles may include:",
+          "Data needed to operate the functions a user chooses to use is collected. Providing additional information and fields marked as optional is the user’s choice.",
+          "If certain basic data is not provided, functions that depend on it may not be available, such as creating an account, registering a facility, or conducting an assessment.",
+          "Accounts and test assessment records are used for academic testing and demonstration, separately from the real facility-image dataset used to prepare and develop the model."
+        ],
+        "items": [
+          {"label": "Account data:", "text": "Name, email address, organization associated with the account, and password stored in hashed form."},
+          {"label": "Facility data:", "text": "Facility name, type, sector, location, address, and related identification information."},
+          {"label": "Assessment data:", "text": "Facility images, measurements, notes, assessment dates, findings, recommendations, and related reports."},
+          {"label": "Contact and support data:", "text": "Information a user provides when submitting an inquiry or support request, including messages, attachments, and optional technical information related to the request."},
+          {"label": "Usage preferences:", "text": "Preferred language and accessibility settings saved in the browser."}
+        ]
+      },
+      {
+        "title": "4. Purposes of Data Collection and Use",
+        "items": [
+          {"text": "Creating and managing accounts."},
+          {"text": "Registering and updating facility information."},
+          {"text": "Conducting accessibility assessments and managing their records."},
+          {"text": "Processing facility images and measurements related to assessments."},
+          {"text": "Presenting findings and recommendations and preparing reports."},
+          {"text": "Following up on improvement opportunities and reassessments."},
+          {"text": "Testing platform functions and improving the user experience."},
+          {"text": "Handling inquiries and contact and support requests."},
+          {"text": "Protecting the platform and data from misuse and unauthorized access."},
+          {"text": "Saving language and accessibility preferences."}
+        ],
+        "paragraphs": ["Personal Data is not used for marketing or commercial advertising."]
+      },
+      {
+        "title": "5. Legal Basis for Processing",
+        "paragraphs": [
+          "The legal bases set out in the Personal Data Protection Law and its Implementing Regulations are considered when processing Personal Data, depending on the data and the purpose of processing.",
+          "The appropriate legal basis is determined for each processing activity. This may include the Data Subject’s consent where consent is the applicable basis, or another basis permitted by law when its conditions are met.",
+          "Where processing is based on consent, the Data Subject may withdraw consent by contacting the MUHAYYA team, subject to the relevant legal provisions.",
+          "Only data necessary for the specified purposes should be processed, and data should not be used for other purposes without meeting the applicable legal requirements."
+        ]
+      },
+      {
+        "title": "6. Processing of Images and Assessment Data",
+        "subsections": [
+          {
+            "title": "Assessment Images",
+            "paragraphs": [
+              "Facility images and related measurements are used to assess accessibility, document findings, support recommendations, and follow improvements and reassessments.",
+              "Images are stored according to the file-storage settings of the platform environment, linked to the relevant assessment records, and access is restricted according to the permissions in place.",
+              "Uploading images for an assessment does not automatically constitute consent to use them to train artificial intelligence models."
+            ]
+          },
+          {
+            "title": "Dataset Images",
+            "paragraphs": [
+              "The project uses a separate dataset of real facility images, collected from specialized data sources, to prepare, develop, and evaluate its artificial intelligence model, subject to the applicable terms of use and permissions.",
+              "The team seeks to minimize information that could identify individuals and to exclude or obscure it where needed, according to the nature of the data and the requirements for its use."
+            ]
+          },
+          {
+            "title": "Photography Privacy",
+            "paragraphs": [
+              "Please avoid uploading images that show people’s faces, vehicle license plates, personal documents, or information unrelated to the assessment. Make sure you have the necessary permission to photograph facilities and upload their images.",
+              "The analysis focuses on the built environment and accessibility features, not on identifying or evaluating individuals."
+            ]
+          }
+        ]
+      },
+      {
+        "title": "7. Data Protection and Security",
+        "paragraphs": [
+          "MUHAYYA seeks to protect Personal Data against unauthorized access or disclosure, alteration, or unlawful use.",
+          "Platform records and files are stored according to the database and file-storage settings configured for the application environment. Passwords are protected using hashing, and access to account and assessment data is restricted according to user identity and permissions.",
+          "Contact and support messages and related data are accessible only to people authorized to manage them.",
+          "The team seeks to apply technical and organizational measures appropriate to the nature of the data and to handle data-security incidents in accordance with applicable legal requirements."
+        ]
+      },
+      {
+        "title": "8. Data Sharing and Disclosure",
+        "paragraphs": [
+          "MUHAYYA respects data privacy and does not sell, trade, or share Personal Data for advertising or marketing purposes.",
+          "Account and assessment data and their files are stored according to the application’s storage settings. The platform’s current processing mechanism does not send assessment images to external analysis services.",
+          "Support messages may be sent to the designated support address through the configured email service if email notifications are enabled, and that service may process the information needed to deliver them. Access to data is limited to authorized people and the purposes for which it was collected, unless disclosure is required by applicable law.",
+          "If external service providers are engaged or Personal Data is transferred outside the Kingdom in the future, the relevant legal requirements, including the Regulation on Personal Data Transfer outside the Kingdom, will be considered, and this policy will be updated before related processing changes are implemented."
+        ]
+      },
+      {
+        "title": "9. Data Retention and Destruction",
+        "paragraphs": [
+          "Personal Data should be retained only for as long as needed to fulfill the purposes for which it was collected, taking into account the nature of the data and the needs of operating and testing the platform and documenting the academic project.",
+          "When the purpose of processing Personal Data ends, appropriate steps should be taken to securely destroy it or irreversibly anonymize the Data Subjects, subject to cases where retention is required by law.",
+          "Only the dataset images needed for the project’s academic purposes should be retained for model development, subject to the dataset sources’ terms and permissions and Personal Data protection requirements.",
+          "Requests for destruction of data may be submitted through the contact channels available on MUHAYYA."
+        ]
+      },
+      {
+        "title": "10. Data Subject Rights",
+        "paragraphs": ["Under the Personal Data Protection Law and its Implementing Regulations, Data Subjects have the following rights, subject to applicable rules and exceptions:"],
+        "items": [
+          {"label": "Right to Be Informed:", "text": "To know the legal basis for collecting Personal Data and the purpose of its processing."},
+          {"label": "Right of Access:", "text": "To access the Personal Data held by the entity responsible for processing it."},
+          {"label": "Right to Obtain Personal Data:", "text": "To request a copy of Personal Data in a clear, readable format."},
+          {"label": "Right to Rectification:", "text": "To request correction, completion, or updating of Personal Data."},
+          {"label": "Right to Request Destruction:", "text": "To request destruction of Personal Data when the legal conditions apply."},
+          {"label": "Withdrawal of Consent:", "text": "To withdraw consent to processing when consent is the legal basis relied upon for that processing."}
+        ],
+        "additionalParagraphs": [
+          "These rights may be exercised by submitting a request to the MUHAYYA team through the contact channels available on the platform.",
+          "The team reviews requests and verifies the identity of the person submitting them before taking action, using appropriate procedures.",
+          "Requests to exercise these rights are handled without delay and within thirty (30) days of receipt. This period may be extended by no more than an additional thirty (30) days where the legal conditions apply, provided the requester is notified in advance of the extension and its reasons.",
+          "A Data Subject may also lodge a complaint with the competent Personal Data protection authority in accordance with applicable procedures."
+        ]
+      },
+      {
+        "title": "11. Cookies and Browser Storage",
+        "paragraphs": ["MUHAYYA uses browser storage technologies to support platform functions and improve the user experience. This includes:"],
+        "items": [
+          {"label": "Local Storage:", "text": "Used to save language preferences and accessibility settings."},
+          {"label": "Session Storage:", "text": "Used to save the sign-in token, manage the user session, and temporarily preserve assessment workflow state for return navigation."}
+        ],
+        "additionalParagraphs": [
+          "The platform does not use cookies to store these two types of data.",
+          "Users can manage or delete browser-stored data through their browser settings. Doing so may affect saved preferences or the sign-in session."
+        ]
+      },
+      {
+        "title": "12. Privacy Policy Updates",
+        "paragraphs": [
+          "This Privacy Policy may be updated to reflect changes to MUHAYYA services, data-processing practices, or relevant legal requirements.",
+          "The updated version will be available on the platform, with the latest update date shown and users notified of material changes in accordance with applicable legal requirements."
+        ]
+      },
+      {
+        "title": "13. Privacy Contact",
+        "paragraphs": [
+          "At MUHAYYA, we believe transparency and privacy protection are essential to building trust with users.",
+          "For questions about Personal Data privacy, requests to exercise rights, or concerns about data protection, you may contact the MUHAYYA project team through the contact channels available on the platform."
+        ]
+      },
+      {
+        "title": "14. Regulatory References",
+        "paragraphs": ["The regulatory framework for this policy is based on the following documents:"],
+        "items": [
+          {"label": "Personal Data Protection Law (PDPL)", "text": "Issued by Royal Decree No. (M/19) dated 9/2/1443 AH and amended by Royal Decree No. (M/148) dated 5/9/1444 AH."},
+          {"label": "Implementing Regulations of the PDPL", "text": "Issued by the Saudi Data and Artificial Intelligence Authority (SDAIA)."}
+        ],
+        "regulatorySection": true
+      }
+    ]
+  },
+  "tagline":"Decision support for accessibility assessment",
+  "help": {
+    "questionCount_one": "{{count, number}} question",
+    "questionCount_other": "{{count, number}} questions"
+  },
+  "nav":{"dashboard":"Dashboard","new":"New Assessment","history":"Assessment History","reports":"Reports","standards":"Standards","about":"About MUHAYYA","profile":"Profile","settings":"Settings"},
+  "auth":{"login":"Sign in","signIn":"Sign In","register":"Create account","forgot":"Forgot password?","email":"Email address","password":"Password","confirm":"Confirm password","name":"Full name","organization":"Organization / Facility","submit":"Continue","noAccount":"Don't have an account?","hasAccount":"Already have an account?","backHome":"Back to Home","demoNote":"Password recovery is not available through the platform right now. Please contact us for help."},
+  "dashboard": {
+    "welcome": "Welcome",
+    "subtitle": "Preliminary accessibility assessment",
+    "start": "Start New Assessment",
+    "total": "Total Assessments",
+    "completed": "Completed Assessments",
+    "verification": "Assessments Requiring Verification",
+    "recent": "Recent Assessments",
+    "viewAll": "View all",
+    "empty": "No assessments yet",
+    "emptyText": "Start a new assessment when you’re ready. Your saved assessments will appear here.",
+    "reports": "Saved Reports",
+    "heroTitle": "Assess Your Facility’s Accessibility",
+    "heroText": "Understand how accessible your facility is for wheelchair users, identify potential barriers, and discover areas for improvement.",
+    "latest": "Latest Assessment Results",
+    "viewReport": "View Full Assessment",
+    "noResult": "No completed assessments yet.",
+    "noResultText": "Your assessment results will appear here once they are completed.",
+    "assessmentLabel": "Assessment #{{id}}",
+    "registeredFacility": "Your Registered Facility",
+    "viewFacility": "View Facility Details"
+  },
+  "common": {
+    "search":"Search","filter":"Filter","cancel":"Cancel","save":"Save","delete":"Delete","edit":"Edit","back":"Back","next":"Next","previous":"Previous","required":"Required","actions":"Actions","status":"Status","date":"Date","facility":"Facility","category":"Category","details":"Details","download":"Download PDF","print":"Print","logout":"Log out","language":"Language","demo":"Demo Results","real":"Model Results","unavailable":"Analysis Unavailable","meets":"Meets","notMeet":"Does Not Meet","verify":"Requires Verification","draft":"Draft","completed":"Completed","awaitingAnalysis":"Awaiting analysis","analyzing":"Analyzing","additionalInfo":"Additional information required","analysisFailed":"Analysis unsuccessful","unknownStatus":"Status unavailable","continue":"Continue","loadError":"We couldn’t load this information. Please try again.","actionError":"We couldn’t complete that action. Please try again.","retry":"Retry","loading":"Loading page","close":"Close","preliminary":"MUHAYYA provides a preliminary assessment to support decisions; it does not replace physical measurements or a specialist assessment."
+  },
+  "notifications":{"title":"Notifications","empty":"No new notifications","disabled":"Notifications are disabled in profile settings"},
+  "categories":{"parking":"Accessible Parking","parkingDescription":"Parking spaces, access aisles, and nearby routes.","ramps":"Ramps","rampsDescription":"Ramps, handrails, and access routes.","entrances":"Entrances","entrancesDescription":"Entrances, doorways, and approach routes.","elevators":"Elevators","elevatorsDescription":"Elevator doors, controls, and surrounding clear space.","indoor":"Selected Indoor Facilities","indoorDescription":"Selected corridors and indoor facilities."},
+  "assessment": {
+    "name": "Assessment Name",
+    "namePlaceholder": "Example: Administrative Building Assessment",
+    "nameHelp": "Choose a name that helps you identify and revisit this assessment later.",
+    "nameInvalid": "Enter a name of up to 160 characters without control characters.",
+    "rename": "Rename assessment",
+    "reassessmentOf": "Reassessment of",
+    "renameFailed": "The assessment name could not be saved. Please try again.",
+    "title":"Create New Assessment","stepInfo":"Facility details","stepCategories":"Features to assess","stepReview":"Review","facilityName":"Facility name","facilityType":"Facility type","location":"Location","notes":"Notes","date":"Assessment date","selectCategories":"Choose one or more features to assess","create":"Create assessment","images":"Facility photos","uploadTitle":"Add clear photos of the selected feature","uploadText":"Use the button to choose photos or drag files into this area.","browse":"Choose Photos","imageNotes":"Photo notes","associate":"Associated feature","measurements":"Additional measurements","measurementGuidance":"Enter only measurements you can confirm. Leave fields blank if you do not know the measurement.","photoHeading":"Clearer Photos, More Accurate Assessments.","demoWarning":"Review your photos and enter only measurements you can confirm on site."
+  },
+  "analysis": {
+    "title":"Photo Analysis","status":"Analysis status","analyze":"Start Analysis","detected":"Visible accessibility features","confidence":"Confidence","retry":"Retry","noImages":"No photos have been uploaded for this assessment","readyText":"Analysis reviews the photos and recorded measurements, then identifies findings that need further verification.","checking":"Checking analysis service availability…","available":"The analysis service is available.","unavailable":"The intelligent analysis service is currently unavailable. Please try again later.","checkAgain":"Check availability again","processing":"Analyzing photos. Please wait."
+  },
+  "results": {
+    "title":"Assessment Results","readiness":"Accessibility readiness","notCalculated":"No readiness score is available for this assessment.","barriers":"Potential barriers","recommendations":"Improvement Opportunities","criteria":"Criterion Results","missing":"Additional measurements are required","distribution":"Results Summary","issues":"Findings","noFindings":"No analysis results are saved for this assessment yet.","measuredValue":"Recorded measurement","measurementSource":"Measurement source","requirement":"Applicable verified requirement","explanation":"Explanation","evidence":"Evidence","evidenceRequired":"Evidence or information needed","recommendation":"Improvement opportunity","estimatedMeasurements":"Estimated measurements","noRequirement":"No verified requirement is available for this criterion.","sources":{"modelEstimated":"Model-estimated","userProvided":"User-provided","verified":"Verified","missing":"Not available","unknown":"Not specified"}
+  },
+  "reports": {
+    "title":"Reports","subtitle":"Create a report for any saved assessment and check its status before downloading.","empty":"No matching assessments","filterFacility":"Facility","filterCategory":"Feature","filterDate":"Date","reference":"Report reference","type":"Report type","notGenerated":"Not generated","generate":"Create Report","downloadError":"The report could not be created. Please try again.","types":{"draft":"Draft report","completed":"Completed assessment report","verification":"Report requiring verification","failed":"Incomplete analysis report"}
+  },
+  "standards":{"title":"Assessment Standards","subtitle":"Verified criteria used to assess accessibility features","identifier":"Identifier","evidence":"Required measurement or evidence","method":"Assessment method","source":"Reference","pending":"Not verified","empty":"No verified criteria are available for this feature."},
+  "profilePage":{"title":"Profile & Settings","account":"Account information","preferences":"Preferences","notifications":"Application notifications","created":"Account created","changePassword":"Change password","oldPassword":"Current password","newPassword":"New password","saveChanges":"Save changes"},
+  "privacyManagement": {
+    "title": "Privacy and Data",
+    "description": "Learn about your personal data rights and submit privacy-related requests to the MUHAYYA team.",
+    "requestCopy": "Request a Copy of My Personal Data",
+    "requestCorrection": "Request Correction of My Personal Data",
+    "requestDestruction": "Request Destruction of My Personal Data",
+    "withdrawConsent": "Withdraw Consent",
+    "contact": "Contact Us About Privacy",
+    "policy": "Privacy Policy",
+    "confirmation": "Your request has been received successfully. The MUHAYYA team will review and handle it in accordance with the applicable procedures.",
+    "requestSubjects": {
+      "copy": "Request a Copy of Personal Data",
+      "correction": "Request Correction of Personal Data",
+      "destruction": "Request Destruction of Personal Data",
+      "withdraw_consent": "Request to Withdraw Consent",
+      "contact": "Privacy Inquiry"
+    }
+  },
+  "about":{"title":"About MUHAYYA","purpose":"Purpose","purposeText":"A decision-support platform that helps facility owners and managers identify potential barriers for wheelchair users and understand where improvements may be needed.","ai":"How intelligent analysis helps","aiText":"Computer vision helps review photos and identify visible accessibility features when analysis completes. Measurements require appropriate evidence and verification.","workflow":"Assessment process","limitations":"Assessment limits","limitationsText":"MUHAYYA provides a preliminary assessment to support decisions. It does not replace physical measurements or a specialist on-site assessment, provide official certification, or verify government facility registrations."},
+  "facility":{"title":"Facility Registration","settings":"Facility Settings","details":"Facility Details","name":"Facility Name","type":"Facility Type","description":"Facility Description","location":"Location Information","region":"Administrative Region","city":"City","neighborhood":"Neighborhood","nationalAddress":"Saudi National Address","building":"Building Number","street":"Street Name","postal":"Postal Code","additional":"Additional Number","shortAddress":"Short Address","precise":"Precise Location","latitude":"Latitude","longitude":"Longitude","mapPreview":"Map Preview","mapNote":"Map is optional and uses an OpenStreetMap preview.","save":"Save Facility","manualVerification":"Some information may require an on-site check.","scope":"Facilities in Makkah City can be registered.","education":"Educational Facility","healthcare":"Healthcare Facility","government":"Government Facility","commercial":"Commercial Facility","hospitality":"Hospitality Facility","recreational":"Recreational Facility","sports":"Sports Facility","cultural":"Cultural Facility","religious":"Religious Facility","other":"Other","makkahCity":"Makkah","publicId":"MUHAYYA Facility ID","identificationOptional":"An optional field to complete your facility’s identification details."},
+  "public": {
+    "navHome": "Home",
+    "navAbout": "About MUHAYYA",
+    "navHow": "How It Works",
+    "navHowShort": "How It Works",
+    "signIn": "Sign In",
+    "heroEyebrow": "Because Accessibility Is a Right for Everyone",
+    "heroTitle": "Is Your Building Accessible?",
+    "heroDescription": "MUHAYYA helps you understand how suitable your facility is for wheelchair users by analyzing facility photos, identifying potential accessibility barriers, and suggesting improvements based on Saudi Universal Access Standards.",
+    "heroPrimary": "Start Your Journey with MUHAYYA",
+    "heroSecondary": "Learn How Assessments Work",
+    "aboutLabel": "About MUHAYYA",
+    "aboutHeading": "A Preliminary Assessment and Decision-Support Platform",
+    "aboutDescription": "MUHAYYA is a preliminary assessment and decision-support platform. It helps facility owners and managers identify potential barriers for wheelchair users and understand where improvements may be needed before arranging a professional on-site assessment.",
+    "aboutLink": "Discover MUHAYYA",
+    "architectureImageLabel": "Contemporary accessible architecture",
+    "howLabel": "How MUHAYYA Works",
+    "stepsHeading": "From Assessment to Improvement",
+    "stepsDescription": "Simple steps help you understand your facility and identify opportunities to improve accessibility.",
+    "step1Title": "Register Your Facility",
+    "step1Description": "Add your facility information to begin the assessment journey.",
+    "step2Title": "Upload Images",
+    "step2Description": "Attach images of accessibility elements you want to assess.",
+    "step3Title": "Assess Accessibility",
+    "step3Description": "Use intelligent analysis tools to support preliminary assessment when available.",
+    "step4Title": "Discover Improvement Opportunities",
+    "step4Description": "Review available results, observations, and recommendations to support informed decisions.",
+    "areasLabel": "Assessment Areas",
+    "areasHeading": "Small Details. Meaningful Impact.",
+    "areasDescription": "MUHAYYA introduces accessibility elements that can be considered in public-facility assessments.",
+    "areaParking": "Accessible Parking",
+    "areaRamps": "Ramps",
+    "areaEntrances": "Entrances",
+    "areaElevators": "Elevators",
+    "areaIndoor": "Indoor Facilities",
+    "purposeLabel": "Our Human Purpose",
+    "teamLabel": "The MUHAYYA Team",
+    "teamEmailLabel": "Email {{name}}",
+    "teamLinkedInLabel": "LinkedIn profile: {{name}}",
+    "purposeHeading": "Accessibility Is Not a Privilege. It Is a Right.",
+    "purposeDescription": "More accessible facilities can support greater independence and participation in everyday life. MUHAYYA aims to support informed decisions that contribute to a more inclusive environment.",
+    "ctaHeading": "Your First Step Can Make a Difference.",
+    "ctaDescription": "Begin your journey with MUHAYYA and be part of creating a more accessible and inclusive environment for everyone.",
+    "ctaPrimary": "Start Your Journey with MUHAYYA",
+    "ctaSecondary": "Already have an account? Sign In",
+    "footerBrand": "MUHAYYA — Towards More Accessible Facilities for All.",
+    "limitFooter": "MUHAYYA supports preliminary accessibility assessments and does not replace physical measurements, professional audits, or official compliance certification.",
+    "footerMade": "Made by Saudi hands, from idea to impact.",
+    "footerCopyright": "© {{year}} MUHAYYA. All rights reserved.",
+    "footerPrimaryLabel": "Team and contact links",
+    "footerPoliciesLabel": "Policies and accessibility",
+    "backToTop": "Back to Top",
+    "footerContact": "Contact Us",
+    "footerPrivacy": "Privacy Policy",
+    "footerTerms": "Terms of Use",
+    "footerAccessibility": "Accessibility Statement",
+    "howPageTitle": "From Architectural Details to Opportunities for Improvement.",
+    "fromImageDescription": "Every photograph contains details that hold valuable information. Through computer vision, MUHAYYA aims to transform these details into data that can be analyzed and compared against universal accessibility standards.",
+    "stage1Title": "Introduce Your Facility",
+    "stage1Description": "Create your account and register your facility's essential information to begin your assessment journey.",
+    "stage2Title": "Define Your Assessment Scope",
+    "stage2Description": "Select the accessibility features you wish to assess, such as ramps, elevators, and parking spaces.",
+    "stage3Title": "Document the Environment",
+    "stage3Description": "Capture clear photographs following the photography guidelines and attach them to your assessment.",
+    "stage4Title": "From Images to Data",
+    "stage4Description": "The assessment methodology uses computer vision to identify visible accessibility features and estimate measurements where feasible.",
+    "demoLabel": "The Technology Behind the Assessment",
+    "demoHeading": "How Does MUHAYYA See Accessibility Features?",
+    "demoCaption": "The approved Arabic illustration shows an illustrative result for an accessible parking space, including image analysis, measurements, criterion results, and recommendations. The example status is “Meets the Criterion,” with the statement: “The available evidence indicates that the specified requirement is met.”",
+    "demoCaptionAdditional": "All measurements and results shown in the Arabic illustration are hypothetical and for demonstration purposes only; they do not represent an actual facility assessment or evidence of compliance with the criteria.",
+    "demoAlt": "The existing English text illustration shows facility photos, accessibility features, estimated measurements, findings and verification, and improvement opportunities. The approved Arabic parking example shows hypothetical dimensions of 5.00 m by 3.60 m, a “Meets the Criterion” result with the statement “The available evidence indicates that the specified requirement is met,” and a recommendation to preserve the parking dimensions and directional signs. The example is not an actual facility assessment.",
+    "demoFlow": {
+      "photos": "Facility photos",
+      "features": "Accessibility features",
+      "measurements": "Estimated measurements",
+      "findings": "Findings and verification",
+      "improvements": "Improvement opportunities"
+    },
+    "verificationLabel": "Assessment Reliability",
+    "verificationHeading": "Accuracy Begins with Information.",
+    "verificationDescription": "Not every detail can be measured from photographs alone. When there is insufficient information to estimate a measurement, MUHAYYA allows it to be completed manually using clear guidance.",
+    "verificationAdditional": "If the required measurement cannot be provided, the criterion remains subject to further verification rather than producing a conclusion based on insufficient information.",
+    "statusesHeading": "Every Result Has a Meaning.",
+    "statusMeets": "Meets the Criterion",
+    "statusMeetsText": "The available evidence indicates that the specified requirement is met.",
+    "statusNotMeet": "Does Not Meet the Criterion",
+    "statusNotMeetText": "The available evidence indicates that the specified requirement is not met.",
+    "statusVerify": "Requires Verification",
+    "statusVerifyText": "The available information is insufficient to determine the result, and additional evidence or measurements are required.",
+    "aboutPageHeading": "When Places Are Designed for Everyone.",
+    "aboutPageDescription": "The quality of a facility is measured not only by the beauty of its design, but also by people's ability to access and use it independently. Inspired by this principle, MUHAYYA was conceived as a Saudi technology initiative that brings together data science, artificial intelligence, and accessibility to place human needs at the heart of the built environment.",
+    "aboutSectionIdeaTitle": "The Project Idea",
+    "aboutSectionIdeaText": "A decision-support platform for the preliminary assessment of accessibility in public facilities.",
+    "aboutSectionGoalTitle": "Technology with Purpose",
+    "aboutSectionGoalText": "Our approach leverages data science and computer vision to understand accessibility features and translate architectural details into meaningful information that supports assessment.",
+    "aboutSectionAITitle": "The Role of Artificial Intelligence",
+    "aboutSectionAIText": "AI and computer vision may support the identification of visible features. Physical measurements remain subject to manual verification.",
+    "aboutSectionWorkflowTitle": "How It Works",
+    "aboutSectionWorkflowText": "Register a facility, upload relevant images, review analysis when available, and consider improvement opportunities.",
+    "aboutSectionImpactTitle": "Social Impact",
+    "aboutSectionImpactText": "More accessible facilities can support dignity, independence, equal access, and meaningful participation.",
+    "aboutSectionLimitsTitle": "Assessment Limits",
+    "aboutSectionLimitsText": "Demonstration results do not replace field measurement or professional audits and are not official compliance certification.",
+    "navigationLabel": "Main navigation",
+    "openMenu": "Open menu",
+    "closeMenu": "Close menu",
+    "audienceLabel": "Target Audience",
+    "audienceHeading": "Who Is MUHAYYA Designed For?",
+    "audienceDescription": "MUHAYYA is designed to support those responsible for developing and improving facilities, empowering them to make decisions that contribute to a more accessible and inclusive environment.",
+    "audienceToolsHeading": "Who Drives Change?",
+    "audienceToolsDescription": "Facility owners, facility managers, and quality and accessibility officers, supporting their efforts to assess facilities and identify opportunities for improvement.",
+    "audienceImpactHeading": "Who Benefits from Our Impact?",
+    "audienceImpactDescription": "Wheelchair users, through efforts to improve facility accessibility, enhance independent mobility, and support participation in everyday life.",
+    "faqLabel": "Frequently Asked Questions",
+    "faqHeading": "Have Questions?",
+    "faqSubtitle": "Quick answers to the most common questions about MUHAYYA.",
+    "faqContactPrompt": "Couldn’t find the answer you were looking for?",
+    "faqContactLink": "Contact Us",
+    "faqShowAll": "View All Questions",
+    "faqShowLess": "Show Less",
+    "faq": {
+      "what": {
+        "question": "What is MUHAYYA?",
+        "answer": "MUHAYYA is a preliminary accessibility assessment platform designed to help facility managers identify potential barriers for wheelchair users and find opportunities for improvement."
+      },
+      "audience": {
+        "question": "Who is MUHAYYA for?",
+        "answer": "It is designed for facility owners, facility managers, and people responsible for improving accessibility in their facilities."
+      },
+      "facilities": {
+        "question": "What types of facilities can be assessed?",
+        "answer": "MUHAYYA supports preliminary assessments of accessible parking, ramps, entrances, elevators, and selected indoor facilities."
+      },
+      "ai": {
+        "question": "How does the AI assessment work?",
+        "answer": "The assessment workflow reviews facility photos and related measurements to highlight what needs further verification. Findings are shown only after analysis completes successfully and sufficient evidence is available."
+      },
+      "standards": {
+        "question": "Do I need to know accessibility standards?",
+        "answer": "No. MUHAYYA is designed to guide you through the assessment and explain findings in plain language. No technical expertise is required."
+      },
+      "photos": {
+        "question": "Are photos enough to complete an assessment?",
+        "answer": "Not always. Some criteria may require physical measurements or additional information that cannot be determined reliably from photos alone."
+      },
+      "measurements": {
+        "question": "What if a measurement cannot be estimated from a photo?",
+        "answer": "You may be asked to enter the physical measurement using clear guidance. If it is unavailable, that criterion will still need further verification."
+      },
+      "results": {
+        "question": "What will I receive after an assessment?",
+        "answer": "Assessment results are organized to show features that meet applicable requirements, potential barriers, and improvement opportunities, with a structured report when sufficient information is available."
+      },
+      "certification": {
+        "question": "Is a MUHAYYA report an official certificate?",
+        "answer": "No. MUHAYYA provides a preliminary assessment to support decisions. It does not replace a specialist on-site assessment or provide official certification."
+      },
+      "disabilities": {
+        "question": "Does the assessment cover all disabilities?",
+        "answer": "Facility assessments focus on the needs of wheelchair users, while the digital platform is designed to be accessible to people with different abilities."
+      },
+      "start": {
+        "question": "How do I start assessing my facility?",
+        "answer": "Create an account, add your facility details, choose the feature you want to assess, and follow the instructions in the platform. You may also need to upload clear photos or enter physical measurements."
+      }
+    },
+    "howPageDescription": "An assessment journey that begins with a photograph, helping you understand how accessible your facility is for wheelchair users and take informed steps toward better accessibility.",
+    "journeyLabel": "The Assessment Journey",
+    "journeyHeading": "Six Steps Toward Better Accessibility.",
+    "journeyStatus": "Your journey begins with introducing your facility and leads to a clearer understanding of its accessibility features and areas that deserve attention.",
+    "stage5Title": "Complete the Missing Details",
+    "stage5Description": "Provide actual measurements when needed to support a clearer and better-informed assessment.",
+    "stage6Title": "Discover Opportunities for Improvement",
+    "stage6Description": "Explore your assessment results, identify potential accessibility barriers, and understand which areas may benefit from improvement.",
+    "outputsLabel": "From Data to Decisions",
+    "outputsHeading": "What Does the Assessment Offer You?",
+    "outputsStatus": "Structured information that helps you understand your facility's accessibility and direct your efforts toward meaningful improvements.",
+    "output": {
+      "results": {
+        "title": "A Clearer Understanding of Your Facility",
+        "description": "Detailed results showing how accessibility features meet the criteria that could be assessed."
+      },
+      "barriers": {
+        "title": "Understanding Accessibility Barriers",
+        "description": "Identifying architectural details that may limit the independence of wheelchair users."
+      },
+      "improvements": {
+        "title": "Opportunities for Improvement",
+        "description": "Recommendations that help identify areas deserving further attention and development."
+      },
+      "report": {
+        "title": "A Comprehensive Report",
+        "description": "A structured document bringing together assessment results, available measurements, observations, and opportunities for improvement."
+      }
+    },
+    "statusesLabel": "Understanding the Results",
+    "statusesDescription": "Assessment results are presented according to the available evidence and information, allowing you to distinguish between criteria that are met, criteria that require improvement, and criteria that need further verification.",
+    "statusesNote": "These are explanatory examples of criterion statuses, not results for a specific facility.",
+    "statusesClarification": "MUHAYYA provides a preliminary assessment to support decision-making. It does not replace professional on-site assessments or constitute an official accessibility certification.",
+    "howCtaHeading": "Every Improvement Begins with Understanding.",
+    "howCtaDescription": "Explore your facility from an accessibility perspective and take your first steps toward an environment that is more accessible to everyone.",
+    "howCtaPrimary": "Start Your Facility Assessment",
+    "aboutSectionVisionTitle": "People First",
+    "aboutSectionVisionText": "We believe that the ability to move independently and access facilities is a fundamental right, not a privilege.",
+    "aboutSectionTechnologyTitle": "Rooted in Saudi Standards",
+    "aboutSectionTechnologyText": "MUHAYYA's approach is grounded in Saudi Arabia's universal accessibility standards for facilities, reflecting the local context and its needs.",
+    "aboutSectionRoleTitle": "From Knowledge to Impact",
+    "aboutSectionRoleText": "We aim to empower facility managers to identify improvement priorities and make informed decisions that support professional on-site assessments.",
+    "footerNavLabel": "Footer navigation"
+  },
+  "admin": {
+    "title": "Admin Dashboard",
+    "menu": "Menu",
+    "logout": "Logout",
+    "privacyRequests": "Privacy Requests",
+    "supportMessages": "Support Messages",
+    "reference": "Reference",
+    "type": "Type",
+    "subject": "Subject",
+    "status": "Status",
+    "submitted": "Submitted",
+    "actions": "Actions",
+    "loading": "Loading...",
+    "noPrivacyRequests": "No privacy requests found.",
+    "noSupportMessages": "No support messages found.",
+    "search": "Search",
+    "searchPlaceholder": "Search by reference, subject, or name...",
+    "filterByStatus": "Filter by status",
+    "allStatuses": "All statuses",
+    "refresh": "Refresh",
+    "requestDetails": "Request Details",
+    "messageDetails": "Message Details",
+    "reviewed": "Reviewed",
+    "completed": "Completed",
+    "updateStatus": "Update Status",
+    "updating": "Updating...",
+    "update": "Update",
+    "updateFailed": "Failed to update status",
+    "fetchFailed": "Failed to fetch data",
+    "showDetails": "Show details",
+    "senderName": "Sender Name",
+    "senderEmail": "Sender Email",
+    "category": "Category",
+    "message": "Message",
+    "attachment": "Attachment",
+    "requestType": {
+      "access": "Access Request",
+      "deletion": "Deletion Request",
+      "correction": "Correction Request",
+      "objection": "Objection Request",
+      "other": "Other"
+    },
+    "messageCategory": {
+      "general": "General Inquiry",
+      "technical": "Technical Issue",
+      "accessibility": "Accessibility",
+      "privacy": "Privacy",
+      "other": "Other"
+    },
+    "status": {
+      "submitted": "Submitted",
+      "under_review": "Under Review",
+      "completed": "Completed",
+      "denied": "Denied",
+      "received": "Received",
+      "in_review": "In Review",
+      "resolved": "Resolved",
+      "closed": "Closed"
+    }
+  }}

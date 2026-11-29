@@ -1,0 +1,1144 @@
+import { printDemoReport } from './demoReport'
+import { demoFetch } from './demoApi'
+import { lazy, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import type { FormEvent, ReactNode } from 'react'
+import { Link, Navigate, NavLink, Route, Routes, useLocation, useNavigate, useNavigationType, useParams, useSearchParams } from 'react-router-dom'
+import { useTranslation } from 'react-i18next'
+import type { TFunction } from 'i18next'
+import {
+  Accessibility as AccessibilityIcon, AlertTriangle, ArrowUp, BarChart3, Bell, Building2, Check, CheckCircle2, ChevronRight,
+  CircleHelp, ClipboardCheck, Download, FileText, History, Home, Image as ImageIcon,
+  Languages, LayoutGrid, LogOut, Menu, MoreVertical, Pencil, Plus, Printer, RefreshCw, Ruler, Search, ShieldCheck,
+  UploadCloud, UserRound, X,
+} from 'lucide-react'
+import { AccessibilityTrigger } from './AccessibilityPreferences'
+
+const ContactPage = lazy(() => import('./ProductPages').then(module => ({ default: module.ContactPage })))
+const HelpCenter = lazy(() => import('./ProductPages').then(module => ({ default: module.HelpCenter })))
+const LegalPage = lazy(() => import('./ProductPages').then(module => ({ default: module.LegalPage })))
+const TeamSection = lazy(() => import('./ProductPages').then(module => ({ default: module.TeamSection })))
+
+
+type User = {id:number,name:string,email:string,organization?:string,preferred_language:string,notifications_enabled:boolean,created_at:string}
+type Assessment = {id:number,assessment_name:string|null,facility_name:string,facility_type?:string,location?:string,assessment_date:string,notes?:string,categories:string[],measurements?:Record<string,string>,status:string,readiness_score?:number}
+type AssessmentImage = {id:number,filename:string,category?:string,note?:string}
+type Facility = {id:number,public_id?:string,name:string,name_ar?:string,name_en?:string,facility_type:string,custom_facility_type?:string,sector?:string,identification_type?:string,identification_value?:string,custom_identification_type?:string,identification_verification_status?:string,institutional_role?:string,custom_institutional_role?:string,registration_status?:string,is_demo?:boolean,location?:string,description?:string,region_code:string,city_code:string,neighborhood_id?:string,latitude?:number,longitude?:number,national_address:Record<string,string>,created_at?:string}
+type ReportAssessment=Assessment & {reference?:string,generated_at?:string}
+
+function assessmentName(assessment:Pick<Assessment,'id'|'assessment_name'>,t:TFunction){
+  return assessment.assessment_name||t('dashboard.assessmentLabel',{id:assessment.id})
+}
+function validAssessmentName(value:string){
+  const name=value.trim()
+  return name.length>0&&[...name].length<=160&&!/[\p{Cc}\p{Cf}\p{Cs}]/u.test(name.replace(/[\u200c\u200d]/g,''))
+}
+const facilityTypeKeys:Record<string,string>={Educational:'education',Healthcare:'healthcare',Government:'government',Commercial:'commercial',Hospitality:'hospitality',Recreational:'recreational',Sports:'sports',Cultural:'cultural',Religious:'religious',Other:'other'}
+function facilityType(facility:Facility,t:TFunction){return facility.custom_facility_type||t(`facility.${facilityTypeKeys[facility.facility_type]||'other'}`)}
+function displayDate(value:string,language:string){
+  const date=new Date(/^\d{4}-\d{2}-\d{2}$/.test(value)?`${value}T12:00:00Z`:value)
+  return Number.isNaN(date.getTime())?value:new Intl.DateTimeFormat(language==='ar'?'ar-SA-u-ca-gregory':'en-GB',{day:'numeric',month:'long',year:'numeric',timeZone:'UTC'}).format(date)
+}
+
+const API='/api'
+const getToken=()=>sessionStorage.getItem('muhayya-demo-token')
+async function api(path:string,options:RequestInit={}){
+  const headers=new Headers(options.headers)
+  const token=getToken()
+  if(token)headers.set('Authorization',`Bearer ${token}`)
+  if(options.body&&!(options.body instanceof FormData))headers.set('Content-Type','application/json')
+  const res=await demoFetch(API+path,{...options,headers})
+  if(!res.ok){
+    const body=await res.json().catch(()=>({detail:'Request failed'}))
+    throw new Error(body.detail||'Request failed')
+  }
+  return res.status===204?null:res.json()
+}
+
+function Logo({className=''}){return <img className={`logo ${className}`} src={`${import.meta.env.BASE_URL}muhayya-logo-transparent.png`} alt="MUHAYYA"/>}
+
+type PublicScrollTarget=Window|HTMLElement
+const publicScrollPositions=new Map<string,number>()
+
+function getPublicScrollTarget():PublicScrollTarget{
+  let element=document.querySelector<HTMLElement>('.public-site')
+  while(element&&element!==document.documentElement){
+    const overflowY=getComputedStyle(element).overflowY
+    if((overflowY==='auto'||overflowY==='scroll')&&element.scrollHeight>element.clientHeight)return element
+    element=element.parentElement
+  }
+  return window
+}
+
+function getScrollTop(target:PublicScrollTarget){return target instanceof HTMLElement?target.scrollTop:window.scrollY}
+function getScrollHeight(target:PublicScrollTarget){return target instanceof HTMLElement?target.scrollHeight:Math.max(document.documentElement.scrollHeight,document.body.scrollHeight)}
+function getClientHeight(target:PublicScrollTarget){return target instanceof HTMLElement?target.clientHeight:window.innerHeight}
+function scrollToTop(target:PublicScrollTarget,behavior:ScrollBehavior){
+  target.scrollTo({top:0,behavior})
+}
+
+function focusPublicMain(){
+  const main=document.querySelector<HTMLElement>('.public-site main')
+  if(!main)return
+  if(!main.hasAttribute('tabindex'))main.tabIndex=-1
+  main.focus({preventScroll:true})
+}
+
+export function PublicScrollManager(){
+  const location=useLocation()
+  const navigationType=useNavigationType()
+  const locationRef=useRef(location)
+  const rebindScrollListener=useRef<()=>void>(()=>{})
+
+  useLayoutEffect(()=>{
+    locationRef.current=location
+    rebindScrollListener.current()
+    if(!document.querySelector('.public-site')||location.hash)return
+    const target=getPublicScrollTarget()
+    const top=navigationType==='POP'?publicScrollPositions.get(location.key)??0:0
+    target.scrollTo({top,behavior:'instant'})
+  },[location,navigationType])
+
+  useLayoutEffect(()=>{
+    let target:PublicScrollTarget|null=null
+    const savePosition=()=>{
+      const currentLocation=locationRef.current
+      if(target&&document.querySelector('.public-site')){
+        publicScrollPositions.set(currentLocation.key,getScrollTop(target))
+      }
+    }
+    const bindScrollListener=()=>{
+      const nextTarget=getPublicScrollTarget()
+      if(target===nextTarget)return
+      target?.removeEventListener('scroll',savePosition)
+      target=nextTarget
+      target.addEventListener('scroll',savePosition,{passive:true})
+    }
+
+    bindScrollListener()
+    rebindScrollListener.current=bindScrollListener
+    window.addEventListener('resize',bindScrollListener)
+    const observer=typeof ResizeObserver==='undefined'?null:new ResizeObserver(bindScrollListener)
+    observer?.observe(document.documentElement)
+
+    return ()=>{
+      target?.removeEventListener('scroll',savePosition)
+      window.removeEventListener('resize',bindScrollListener)
+      observer?.disconnect()
+      if(rebindScrollListener.current===bindScrollListener)rebindScrollListener.current=()=>{}
+    }
+  },[])
+
+  return null
+}
+
+function InternalScrollReset(){
+  const {pathname,search}=useLocation()
+  useEffect(()=>{window.scrollTo({top:0,behavior:'instant'})},[pathname,search])
+  return null
+}
+
+function App(){
+  const {i18n,t}=useTranslation()
+  const location=useLocation()
+  const navigate=useNavigate()
+  const [user,setUser]=useState<User|null>(null)
+  const [authLoading,setAuthLoading]=useState(()=>Boolean(getToken()))
+  const [mobile,setMobile]=useState(false)
+  const [facilityLoadFailed,setFacilityLoadFailed]=useState(false)
+  const [facilityLoadAttempt,setFacilityLoadAttempt]=useState(0)
+  const [facility,setFacility]=useState<Facility|null|undefined>(undefined)
+  const [notificationsOpen,setNotificationsOpen]=useState(false)
+  const [notificationItems,setNotificationItems]=useState<Assessment[]>([])
+  const [notificationLoadFailed,setNotificationLoadFailed]=useState(false)
+  const menuButtonRef=useRef<HTMLButtonElement>(null)
+  const sidebarRef=useRef<HTMLElement>(null)
+
+  useEffect(()=>{
+    document.documentElement.lang=i18n.language
+    document.documentElement.dir=i18n.language==='ar'?'rtl':'ltr'
+  },[i18n.language])
+
+  useEffect(()=>{
+    const token=getToken()
+    if(!token)return
+    api('/auth/me').then(setUser).catch(()=>sessionStorage.removeItem('muhayya-demo-token')).finally(()=>setAuthLoading(false))
+  },[])
+  useEffect(()=>{
+    const userId=user?.id
+    if(!userId)return
+    api('/facilities/me').then(value=>{setFacility(value);setFacilityLoadFailed(false)}).catch(()=>{setFacility(null);setFacilityLoadFailed(true)})
+    api('/assessments').then(value=>{setNotificationItems(value);setNotificationLoadFailed(false)}).catch(()=>setNotificationLoadFailed(true))
+  },[user?.id,facilityLoadAttempt])
+
+
+  
+  useEffect(()=>{
+    if(!mobile)return
+    const sidebar=sidebarRef.current
+    const focusable=()=>Array.from(sidebar?.querySelectorAll<HTMLElement>('a[href],button:not(:disabled),input:not(:disabled),select:not(:disabled),textarea:not(:disabled),[tabindex]:not([tabindex="-1"])')||[])
+    requestAnimationFrame(()=>focusable()[0]?.focus())
+    const handleKeyDown=(event:KeyboardEvent)=>{
+      if(event.key==='Escape'){
+        setMobile(false)
+        menuButtonRef.current?.focus()
+        return
+      }
+      if(event.key!=='Tab')return
+      const items=focusable()
+      if(!items.length)return
+      if(event.shiftKey&&document.activeElement===items[0]){
+        event.preventDefault()
+        items[items.length-1].focus()
+      }else if(!event.shiftKey&&document.activeElement===items[items.length-1]){
+        event.preventDefault()
+        items[0].focus()
+      }
+    }
+    window.addEventListener('keydown',handleKeyDown)
+    return()=>window.removeEventListener('keydown',handleKeyDown)
+  },[mobile])
+
+  useEffect(()=>{
+    const desktop=window.matchMedia('(min-width: 901px)')
+    const closeOnDesktop=()=>{if(desktop.matches)setMobile(false)}
+    desktop.addEventListener('change',closeOnDesktop)
+    return()=>desktop.removeEventListener('change',closeOnDesktop)
+  },[])
+
+  const switchLang=()=>{
+    const next=i18n.language==='ar'?'en':'ar'
+    i18n.changeLanguage(next)
+    localStorage.setItem('muhayya-language',next)
+  }
+  if(authLoading)return <div className="app-loading"><Logo/><div className="spinner"/></div>
+  // Skip navigation is rendered on every route.
+  const skipLink=<a className="skip-link" href="#main-content" onClick={e=>{e.preventDefault();const el=document.getElementById("main-content");if(el){el.tabIndex=-1;el.focus();el.scrollIntoView()}}}>{i18n.language==='ar'?'انتقل إلى المحتوى الرئيسي':'Skip to Main Content'}</a>
+  if(location.pathname==='/how-it-works')return <>{skipLink}<HowItWorks switchLang={switchLang} user={user}/></>
+  if(location.pathname==='/about'&&!user)return <>{skipLink}<PublicAbout switchLang={switchLang}/></>
+  if(location.pathname==='/contact'||location.pathname==='/privacy'||location.pathname==='/terms'||location.pathname==='/accessibility'){
+    const legalPage=location.pathname==='/privacy'?'privacy':location.pathname==='/terms'?'terms':'accessibility'
+    return <>{skipLink}<div className="public-site"><PublicHeader switchLang={switchLang}/><main id="main-content">{location.pathname==='/contact'?<ContactPage user={user} onSubmit={data=>api('/support/messages',{method:'POST',body:data})}/>:<LegalPage page={legalPage}/>}</main><PublicFooter/></div></>
+  }
+  if(!user){
+    return <>{skipLink}<Routes>
+      <Route path="/" element={<PublicHome switchLang={switchLang}/>}/>
+      <Route path="/about" element={<PublicAbout switchLang={switchLang}/>}/>
+      <Route path="/how-it-works" element={<HowItWorks switchLang={switchLang} user={user}/>}/>
+      <Route path="/login" element={<Auth onAuth={setUser} switchLang={switchLang} initialMode="login"/>}/>
+      <Route path="/register" element={<Auth onAuth={setUser} switchLang={switchLang} initialMode="register"/>}/>
+      <Route path="*" element={<Navigate to="/" replace/>}/>
+    </Routes></>
+  }
+  if(facility===undefined)return <div className="app-loading"><Logo/><div className="spinner"/></div>
+  if(facilityLoadFailed)return <div className="app-loading"><p role="alert">{t('common.loadError')}</p><button className="secondary" type="button" onClick={()=>{setFacility(undefined);setFacilityLoadFailed(false);setFacilityLoadAttempt(attempt=>attempt+1)}}>{t('common.retry')}</button></div>
+  if(!facility)return <FacilityOnboarding onComplete={setFacility} switchLang={switchLang}/>
+
+  const nav=[
+    {to:'/dashboard',icon:Home,label:t('nav.dashboard')},
+    {to:'/new',icon:Plus,label:t('nav.new')},
+    {to:'/history',icon:History,label:t('nav.history')},
+    {to:'/reports',icon:FileText,label:t('nav.reports')},
+    {to:'/standards',icon:ClipboardCheck,label:t('nav.standards')},
+    {to:'/about',icon:CircleHelp,label:t('nav.about')},
+    {to:'/facility',icon:Building2,label:i18n.language==='ar'?'إعدادات المنشأة':'Facility Settings'},
+  ]
+  const logout=()=>{sessionStorage.removeItem('muhayya-demo-token');setUser(null);setFacility(undefined)}
+  const closeMobileMenu=()=>{setMobile(false);menuButtonRef.current?.focus()}
+  const initials=user.name.trim().split(/\s+/).slice(0,2).map(p=>p[0]).join('').toUpperCase()
+
+  return <div className="app-shell"><InternalScrollReset/>{skipLink}
+    <aside ref={sidebarRef} id="app-sidebar" className={`sidebar ${mobile?'open':''}`} role={mobile?'dialog':undefined} aria-modal={mobile||undefined} aria-label={i18n.language==='ar'?'التنقّل الرئيسي':'Main navigation'}>
+      <button className="mobile-close icon-btn" onClick={closeMobileMenu} aria-label={i18n.language==='ar'?'إغلاق':'Close'}><X size={20}/></button>
+      <div className="brand"><Logo/><div><strong>{t('appName')}</strong><small>MUHAYYA</small></div></div>
+      <nav>{nav.map(({to,icon:Icon,label})=> <NavLink key={to} to={to} className={({isActive})=>`nav-item ${isActive?'active':''}`} onClick={closeMobileMenu}><Icon size={19}/><span>{label}</span></NavLink>)}</nav>
+      <nav className="sidebar-secondary" aria-label={i18n.language==='ar'?'روابط مساندة':'Additional navigation'}><NavLink to="/help" className={({isActive})=>`nav-item ${isActive?'active':''}`} onClick={closeMobileMenu}><CircleHelp size={19}/><span>{i18n.language==='ar'?'المساعدة والدعم':'Help & Support'}</span></NavLink></nav>
+      <div className="sidebar-account"><NavLink to="/profile" className="account-link"><span className="avatar">{initials||'U'}</span><div><strong>{user.name}</strong><small>{user.organization||user.email}</small></div></NavLink><button className="logout-btn" onClick={logout}><LogOut size={18}/><span>{t('common.logout')}</span></button></div>
+    </aside>
+    {mobile&&<button className="overlay" onClick={closeMobileMenu} aria-label={i18n.language==='ar'?'إغلاق':'Close'} tabIndex={-1} aria-hidden="true"/>}
+    <main className="main" id="main-content">
+      <header className="topbar">
+        <button ref={menuButtonRef} className="icon-btn menu-btn" onClick={()=>setMobile(true)} aria-label={i18n.language==='ar'?'فتح القائمة':'Open menu'} aria-expanded={mobile} aria-controls="app-sidebar"><Menu size={22}/></button>
+        <div className="topbar-context"><span>{t('appName')}</span><small>{t('tagline')}</small></div>
+        <div className="top-actions">
+          <AccessibilityTrigger/>
+          <button className="lang-btn" onClick={switchLang}><Languages size={17}/><span>{i18n.language==='ar'?'English':'العربية'}</span></button>
+          <div className="notification-wrap">
+            <button className="icon-btn notification-btn" aria-label={t('notifications.title')} aria-expanded={notificationsOpen} onClick={()=>setNotificationsOpen(open=>!open)}>
+              <Bell size={19}/>
+              {user.notifications_enabled&&notificationItems.some(item=>item.status==='completed')&&<span className="notification-dot" aria-hidden="true"/>}
+            </button>
+            {notificationsOpen&&<section className="notification-popover" aria-label={t('notifications.title')}>
+              <div className="notification-head"><strong>{t('notifications.title')}</strong><button className="icon-btn" onClick={()=>setNotificationsOpen(false)} aria-label={t('common.close')}><X size={16}/></button></div>
+              {notificationLoadFailed?<p className="notification-empty" role="alert">{t('common.loadError')}</p>:!user.notifications_enabled?<p className="notification-empty">{t('notifications.disabled')}</p>:notificationItems.length?<>
+                {notificationItems.slice(0,4).map(item=><button className="notification-item" key={item.id} onClick={()=>{setNotificationsOpen(false);navigate(item.status==='draft'?`/new?resume=${item.id}`:`/assessment/${item.id}`)}}><span className="notification-item-icon"><ClipboardCheck size={17}/></span><span><strong>{item.facility_name}</strong><small>{t(`common.${workflowStatusKeys[item.status]||'unknownStatus'}`)}</small></span></button>)}
+              </>:<p className="notification-empty">{t('notifications.empty')}</p>}
+            </section>}
+          </div>
+          <NavLink to="/profile" className="avatar avatar-button">{initials||'U'}</NavLink>
+        </div>
+      </header>
+      <div className="content">
+        <Routes>
+          <Route path="/" element={<Navigate to="/dashboard"/>}/>
+          <Route path="/dashboard" element={<Dashboard user={user} facility={facility}/>}/>
+          <Route path="/new" element={<NewAssessment/>}/>
+          <Route path="/history" element={<HistoryPage/>}/>
+          <Route path="/assessment/:id" element={<AssessmentPage/>}/>
+          <Route path="/reports" element={<ReportsPage/>}/>
+          <Route path="/standards" element={<StandardsPage/>}/>
+          <Route path="/about" element={<AboutPage/>}/>
+          <Route path="/profile" element={<ProfilePage user={user} onUser={setUser}/>}/>
+          <Route path="/facility" element={<FacilitySettings facility={facility} onFacility={setFacility}/>}/>
+          <Route path="/help" element={<HelpCenter/>}/>
+
+          <Route path="*" element={<Navigate to="/dashboard"/>}/>
+        </Routes>
+      </div>
+    </main>
+  </div>
+}
+
+function PublicHeader({switchLang}:{switchLang:()=>void}){
+  const {t,i18n}=useTranslation()
+  const [open,setOpen]=useState(false)
+  const menuButtonRef=useRef<HTMLButtonElement>(null)
+  const navigationRef=useRef<HTMLElement>(null)
+  useEffect(()=>{
+    if(!open)return
+    navigationRef.current?.querySelector<HTMLElement>('a[href]')?.focus()
+    const handleKeyDown=(event:KeyboardEvent)=>{
+      if(event.key==='Escape'){
+        setOpen(false)
+        menuButtonRef.current?.focus()
+      }
+    }
+    document.addEventListener('keydown',handleKeyDown)
+    return()=>document.removeEventListener('keydown',handleKeyDown)
+  },[open])
+  return <header className="public-header">
+    <NavLink className="public-brand" to="/" aria-label={t('appName')}><Logo/><span>{t('appName')}</span></NavLink>
+    <nav ref={navigationRef} id="public-navigation" className={open?'public-nav open':'public-nav'} aria-label={t('public.navigationLabel')}>
+      <NavLink to="/" onClick={()=>setOpen(false)}>{t('public.navHome')}</NavLink>
+      <NavLink to="/about" onClick={()=>setOpen(false)}>{t('public.navAbout')}</NavLink>
+      <NavLink to="/how-it-works" onClick={()=>setOpen(false)}>{t('public.navHow')}</NavLink>
+      <NavLink className="public-signin public-signin-mobile" to="/login" onClick={()=>setOpen(false)}>{t('public.signIn')}</NavLink>
+    </nav>
+    <div className="public-header-actions">
+      <button className="public-lang" onClick={switchLang}>{i18n.language==='ar'?'English':'العربية'}</button>
+      <AccessibilityTrigger/>
+      <NavLink className="public-signin public-signin-desktop" to="/login">{t('public.signIn')}</NavLink>
+      <button ref={menuButtonRef} className="public-menu" type="button" onClick={()=>setOpen(v=>!v)} aria-expanded={open} aria-controls="public-navigation" aria-label={open?t('public.closeMenu'):t('public.openMenu')}><Menu size={22}/></button>
+    </div>
+  </header>
+}
+
+function PublicFooter(){
+  const {t}=useTranslation()
+  const [currentYear]=useState(()=>new Date().getFullYear())
+  const [backToTopVisible,setBackToTopVisible]=useState(false)
+  const preserveFooterBottom=useRef(false)
+  const handleBackToTopVisibility=useCallback((visible:boolean)=>{
+    const target=getPublicScrollTarget()
+    preserveFooterBottom.current=visible&&getScrollHeight(target)-getClientHeight(target)-getScrollTop(target)<=2
+    setBackToTopVisible(visible)
+  },[])
+  useLayoutEffect(()=>{
+    if(!backToTopVisible||!preserveFooterBottom.current)return
+    preserveFooterBottom.current=false
+    const target=getPublicScrollTarget()
+    target.scrollTo({top:getScrollHeight(target)-getClientHeight(target),behavior:'instant'})
+  },[backToTopVisible])
+  return <footer className={backToTopVisible?'public-footer public-footer-back-to-top-visible':'public-footer'}>
+    <div className="public-footer-main">
+      <Logo/>
+      <p className="public-footer-made">{t('public.footerMade')}</p>
+      <nav className="public-footer-primary" aria-label={t('public.footerPrimaryLabel')}>
+        <NavLink to="/about#team">{t('public.teamLabel')}</NavLink>
+        <span aria-hidden="true">·</span>
+        <NavLink to="/contact">{t('public.footerContact')}</NavLink>
+      </nav>
+      <nav className="public-footer-policies" aria-label={t('public.footerPoliciesLabel')}>
+        <NavLink to="/privacy">{t('public.footerPrivacy')}</NavLink>
+        <span aria-hidden="true">·</span>
+        <NavLink to="/terms">{t('public.footerTerms')}</NavLink>
+        <span aria-hidden="true">·</span>
+        <NavLink to="/accessibility">{t('public.footerAccessibility')}</NavLink>
+      </nav>
+    </div>
+    <div className="public-footer-bottom">
+      <p className="public-footer-copyright">{t('public.footerCopyright', { year: currentYear })}</p>
+    </div>
+    <BackToTop onVisibilityChange={handleBackToTopVisibility}/>
+  </footer>
+}
+
+function BackToTop({onVisibilityChange}:{onVisibilityChange:(visible:boolean)=>void}){
+  const {t}=useTranslation()
+  const location=useLocation()
+  const buttonRef=useRef<HTMLButtonElement>(null)
+  const [visible,setVisible]=useState(false)
+  const visibleRef=useRef(false)
+
+  useEffect(()=>{
+    let target:PublicScrollTarget|null=null
+    const updateVisibility=()=>{
+      if(!target)return
+      const shouldShow=getScrollTop(target)>400&&getScrollHeight(target)>getClientHeight(target)+1
+      if(!shouldShow&&document.activeElement===buttonRef.current)focusPublicMain()
+      if(shouldShow!==visibleRef.current){
+        visibleRef.current=shouldShow
+        setVisible(shouldShow)
+        onVisibilityChange(shouldShow)
+      }
+    }
+    const onScroll=()=>updateVisibility()
+    const bindScrollListener=()=>{
+      const nextTarget=getPublicScrollTarget()
+      if(target!==nextTarget){
+        target?.removeEventListener('scroll',onScroll)
+        target=nextTarget
+        target.addEventListener('scroll',onScroll,{passive:true})
+      }
+      updateVisibility()
+    }
+
+    bindScrollListener()
+    window.addEventListener('resize',bindScrollListener)
+    const observer=typeof ResizeObserver==='undefined'?null:new ResizeObserver(bindScrollListener)
+    const publicSite=document.querySelector<HTMLElement>('.public-site')
+    if(publicSite)observer?.observe(publicSite)
+    return ()=>{
+      target?.removeEventListener('scroll',onScroll)
+      window.removeEventListener('resize',bindScrollListener)
+      observer?.disconnect()
+    }
+  },[location.key,onVisibilityChange])
+
+  if(!visible)return null
+  const label=t('public.backToTop')
+  const handleClick=()=>{
+    const target=getPublicScrollTarget()
+    const reducedMotion=window.matchMedia('(prefers-reduced-motion: reduce)').matches
+      ||document.documentElement.classList.contains('a11y-reduced-motion')
+    scrollToTop(target,reducedMotion?'instant':'smooth')
+    focusPublicMain()
+  }
+
+  return <button
+    ref={buttonRef}
+    className="public-back-to-top"
+    type="button"
+    aria-label={label}
+    data-tooltip={label}
+    onClick={handleClick}
+  ><ArrowUp size={20} aria-hidden="true" focusable="false"/></button>
+}
+
+function PublicHome({switchLang}:{switchLang:()=>void}){
+  const {t,i18n}=useTranslation()
+  const navigate=useNavigate()
+  const [openFaq,setOpenFaq]=useState<string|null>(null)
+  const [showAllFaq,setShowAllFaq]=useState(false)
+  const faqs=['what','audience','facilities','ai','standards','photos','measurements','results','certification','disabilities','start']
+  return <div className="public-site">
+    <PublicHeader switchLang={switchLang}/>
+    <main id="main-content">
+      <section className="public-hero">
+        <div className="public-hero-copy">
+          <p className="public-eyebrow">{t('public.heroEyebrow')}</p>
+          <h1>{t('public.heroTitle')}</h1>
+          <p className="public-hero-description">{t('public.heroDescription')}</p>
+          <div className="public-hero-actions">
+            <button className="public-primary" onClick={()=>navigate('/register')}>{t('public.heroPrimary')}</button>
+            <button className="public-text-action" onClick={()=>navigate('/how-it-works')}>{t('public.heroSecondary')}<ChevronRight size={17}/></button>
+          </div>
+        </div>
+        <div className="public-hero-image" role="img" aria-label={i18n.language==='ar'?'مدخل مرفق مهيأ للوصول المبني':'Accessible architectural entrance'}/>
+      </section>
+
+      <section className="public-editorial" id="about">
+        <div className="public-section-label">{t('public.aboutLabel')}</div>
+        <div className="public-editorial-grid">
+          <div>
+            <h2>{t('public.aboutHeading')}</h2>
+            <p>{t('public.aboutDescription')}</p>
+            <button className="public-text-action" onClick={()=>navigate('/about')}>{t('public.aboutLink')}<ChevronRight size={17}/></button>
+          </div>
+          <div className="public-editorial-image" role="img" aria-label={t('public.architectureImageLabel')}/>
+        </div>
+      </section>
+
+      <section className="public-audience">
+        <p className="public-section-label">{t('public.audienceLabel')}</p>
+        <h2>{t('public.audienceHeading')}</h2>
+        <p className="public-audience-description">{t('public.audienceDescription')}</p>
+        <div className="public-audience-details">
+          <article className="public-audience-card">
+            <Building2 className="public-audience-icon" size={26} strokeWidth={1.8} aria-hidden="true" focusable="false"/>
+            <h3>{t('public.audienceToolsHeading')}</h3>
+            <p>{t('public.audienceToolsDescription')}</p>
+          </article>
+          <article className="public-audience-card">
+            <AccessibilityIcon className="public-audience-icon" size={26} strokeWidth={1.8} aria-hidden="true" focusable="false"/>
+            <h3>{t('public.audienceImpactHeading')}</h3>
+            <p>{t('public.audienceImpactDescription')}</p>
+          </article>
+        </div>
+      </section>
+
+      <section className="public-purpose">
+        <p className="public-section-label">{t('public.purposeLabel')}</p>
+        <h2>{t('public.purposeHeading')}</h2>
+        <p>{t('public.purposeDescription')}</p>
+      </section>
+
+      <section className="public-faq" aria-labelledby="faq-heading">
+        <div className="public-faq-layout">
+          <div className="public-faq-copy">
+            <p className="public-section-label">{t('public.faqLabel')}</p>
+            <h2 id="faq-heading">{t('public.faqHeading')}</h2>
+            <p>{t('public.faqSubtitle')}</p>
+          </div>
+          <div className="public-faq-content">
+            <div className="public-faq-list" id="faq-list">
+              {(showAllFaq?faqs:faqs.slice(0,4)).map(key=>{
+                const expanded=openFaq===key
+                const questionId=`faq-question-${key}`
+                const answerId=`faq-answer-${key}`
+                return <article className="public-faq-item" key={key}>
+                  <h3>
+                    <button id={questionId} className="public-faq-question" type="button" aria-expanded={expanded} aria-controls={answerId} onClick={()=>setOpenFaq(expanded?null:key)}>
+                      <span>{t(`public.faq.${key}.question`)}</span>
+                      <span className="public-faq-icon" aria-hidden="true">{expanded?'−':'+'}</span>
+                    </button>
+                  </h3>
+                  <div id={answerId} className="public-faq-answer" role="region" aria-labelledby={questionId} hidden={!expanded}>
+                    <p>{t(`public.faq.${key}.answer`)}</p>
+                  </div>
+                </article>
+              })}
+            </div>
+            <button className="public-faq-toggle" type="button" aria-expanded={showAllFaq} aria-controls="faq-list" onClick={()=>{setShowAllFaq(!showAllFaq);setOpenFaq(null)}}>
+              {showAllFaq?t('public.faqShowLess'):t('public.faqShowAll')}
+            </button>
+          </div>
+          <div className="public-faq-contact">
+            <p>{t('public.faqContactPrompt')}</p>
+            <Link to="/contact">{t('public.faqContactLink')}</Link>
+          </div>
+        </div>
+      </section>
+
+      <section className="public-cta">
+        <h2>{t('public.ctaHeading')}</h2>
+        <p>{t('public.ctaDescription')}</p>
+        <button className="public-primary public-primary-light" onClick={()=>navigate('/register')}>{t('public.ctaPrimary')}</button>
+        <button className="public-cta-link" onClick={()=>navigate('/login')}>{t('public.ctaSecondary')}</button>
+      </section>
+    </main>
+    <PublicFooter/>
+  </div>
+}
+
+function PublicAbout({switchLang}:{switchLang:()=>void}){
+  const {t}=useTranslation()
+  const navigate=useNavigate()
+  const sections=[
+    ['01',t('public.aboutSectionVisionTitle'),t('public.aboutSectionVisionText')],
+    ['02',t('public.aboutSectionGoalTitle'),t('public.aboutSectionGoalText')],
+    ['03',t('public.aboutSectionTechnologyTitle'),t('public.aboutSectionTechnologyText')],
+    ['04',t('public.aboutSectionRoleTitle'),t('public.aboutSectionRoleText')],
+  ]
+  return <div className="public-site public-about-page">
+    <PublicHeader switchLang={switchLang}/>
+    <main id="main-content">
+      <section className="public-about-intro">
+        <p className="public-section-label">{t('public.navAbout')}</p>
+        <h1>{t('public.aboutPageHeading')}</h1>
+        <p>{t('public.aboutPageDescription')}</p>
+      </section>
+      <section className="public-about-sections">{sections.map(([number,title,text])=><article key={number}><span>{number}</span><div><h2>{title}</h2><p>{text}</p></div></article>)}</section>
+      <section className="public-cta"><h2>{t('public.ctaHeading')}</h2><p>{t('public.ctaDescription')}</p><button className="public-primary public-primary-light" onClick={()=>navigate('/register')}>{t('public.ctaPrimary')}</button></section>
+      <TeamSection/>
+    </main>
+    <PublicFooter/>
+  </div>
+}
+
+function HowItWorks({switchLang,user}:{switchLang:()=>void,user:User|null}){
+  const {t,i18n}=useTranslation()
+  const navigate=useNavigate()
+  const stages=[1,2,3,4,5,6]
+  const outputs=['results','barriers','improvements','report']
+  return <div className="public-site how-page">
+    <PublicHeader switchLang={switchLang}/>
+    <main id="main-content">
+      <section className="how-intro">
+        <p className="public-section-label">{t('public.howLabel')}</p>
+        <h1>{t('public.howPageTitle')}</h1>
+        <p>{t('public.howPageDescription')}</p>
+      </section>
+      <section className="how-process">
+        <p className="public-section-label">{t('public.journeyLabel')}</p>
+        <h2>{t('public.journeyHeading')}</h2>
+        <p className="how-process-description">{t('public.journeyStatus')}</p>
+        <div className="how-stages">
+          {stages.map(n=><article className="how-stage" key={n}>
+            <span>{String(n).padStart(2,'0')}</span>
+            <div><h3>{t(`public.stage${n}Title`)}</h3><p>{t(`public.stage${n}Description`)}</p></div>
+          </article>)}
+        </div>
+      </section>
+      <section className="how-demo">
+        <p className="public-section-label">{t('public.demoLabel')}</p>
+        <h2>{t('public.demoHeading')}</h2>
+        <p className="how-demo-description">{t('public.fromImageDescription')}</p>
+        <figure>
+          {i18n.language==='ar'
+            ? <img src={`${import.meta.env.BASE_URL}muhayya-assessment-explainer-ar.png`} alt={t('public.demoAlt')}/>
+            : <ol className="how-demo-flow" aria-label={t('public.demoAlt')}>
+                {['photos','features','measurements','findings','improvements'].map((key,index)=><li key={key}>
+                  <span>{String(index+1).padStart(2,'0')}</span>
+                  <strong>{t(`public.demoFlow.${key}`)}</strong>
+                </li>)}
+              </ol>}
+          <figcaption>
+            <span>{t('public.demoCaption')}</span>
+            <span>{t('public.demoCaptionAdditional')}</span>
+          </figcaption>
+        </figure>
+      </section>
+      <section className="how-verification">
+        <div className="how-verification-icon"><ClipboardCheck size={28}/></div>
+        <div className="how-verification-copy">
+          <p className="public-section-label">{t('public.verificationLabel')}</p>
+          <h2>{t('public.verificationHeading')}</h2>
+          <p>{t('public.verificationDescription')}</p>
+          <p>{t('public.verificationAdditional')}</p>
+        </div>
+      </section>
+      <section className="how-outputs">
+        <p className="public-section-label">{t('public.outputsLabel')}</p>
+        <h2>{t('public.outputsHeading')}</h2>
+        <p className="how-outputs-note">{t('public.outputsStatus')}</p>
+        <div className="how-output-list">
+          {outputs.map(key=><article className="how-output" key={key}>
+            <h3>{t(`public.output.${key}.title`)}</h3>
+            <p>{t(`public.output.${key}.description`)}</p>
+          </article>)}
+        </div>
+      </section>
+      <section className="how-statuses">
+        <p className="public-section-label">{t('public.statusesLabel')}</p>
+        <h2>{t('public.statusesHeading')}</h2>
+        <p className="how-statuses-description">{t('public.statusesDescription')}</p>
+        <div className="how-status-list">
+          <div className="how-status meets"><strong>{t('public.statusMeets')}</strong><p>{t('public.statusMeetsText')}</p></div>
+          <div className="how-status not-meet"><strong>{t('public.statusNotMeet')}</strong><p>{t('public.statusNotMeetText')}</p></div>
+          <div className="how-status verify"><strong>{t('public.statusVerify')}</strong><p>{t('public.statusVerifyText')}</p></div>
+        </div>
+        <p className="how-statuses-note">{t('public.statusesNote')}</p>
+        <p className="how-statuses-clarification">{t('public.statusesClarification')}</p>
+      </section>
+      <section className="public-cta how-cta">
+        <h2>{t('public.howCtaHeading')}</h2>
+        <p>{t('public.howCtaDescription')}</p>
+        <button type="button" className="public-primary public-primary-light" onClick={()=>navigate(user?'/new':'/register')}>{t('public.howCtaPrimary')}</button>
+      </section>
+    </main>
+    <PublicFooter/>
+  </div>
+}
+
+function Auth({onAuth,switchLang,initialMode='login'}:{onAuth:(u:User)=>void,switchLang:()=>void,initialMode?:'login'|'register'}){
+  const {t,i18n}=useTranslation()
+  const [mode,setMode]=useState<'login'|'register'|'forgot'>(initialMode)
+  const [showPassword,setShowPassword]=useState(false)
+  const [error,setError]=useState('')
+  const [loading,setLoading]=useState(false)
+  const submit=async(e:FormEvent<HTMLFormElement>)=>{
+    e.preventDefault();setError('');setLoading(true)
+    const fd=new FormData(e.currentTarget)
+    if(mode==='forgot'){setError(t('auth.demoNote'));setLoading(false);return}
+    if(mode==='register'&&fd.get('password')!==fd.get('confirm')){setError(i18n.language==='ar'?'كلمتا المرور غير متطابقتين':'Passwords do not match');setLoading(false);return}
+    try{
+      if(mode==='register')await api('/auth/register',{method:'POST',body:JSON.stringify({name:fd.get('name'),email:fd.get('email'),password:fd.get('password'),organization:fd.get('organization')||null})})
+      const data=await api('/auth/login',{method:'POST',body:JSON.stringify({email:fd.get('email'),password:fd.get('password')})})
+      sessionStorage.setItem('muhayya-demo-token',data.access_token)
+      onAuth(await api('/auth/me'))
+    }catch(err){setError(err instanceof Error?err.message:'Unable to continue')}
+    finally{setLoading(false)}
+  }
+  return <main id="main-content" className="auth-page"><section className="auth-aside"><div className="auth-branding"><Logo/><div className="auth-branding-copy"><h1>{i18n.language==='ar'?'نحو مرافق أكثر إتاحةً للجميع':'Towards More Accessible Facilities for All'}</h1><p>{i18n.language==='ar'?'منصّة ذكيّة تدعم التقييم المبدئيّ لإمكانيّة الوصول في المرافق العامّة.':'An intelligent platform supporting preliminary accessibility assessments of public facilities.'}</p></div></div></section><section className="auth-main"><div className="auth-utility-controls"><AccessibilityTrigger/><button className="lang-btn" onClick={switchLang}><Languages size={18}/>{i18n.language==='ar'?'English':'العربية'}</button></div><form className="auth-card" onSubmit={submit}><NavLink className="auth-back-home" to="/"><ChevronRight size={16}/>{t('auth.backHome')}</NavLink><div className="auth-mobile-logo"><Logo/></div><h2>{mode==='login'?t('auth.login'):mode==='register'?t('auth.register'):t('auth.forgot')}</h2><button type="button" className="primary full" onClick={async()=>{sessionStorage.setItem('muhayya-demo-token','demo-only');onAuth(await api('/auth/me'))}}>{i18n.language==='ar'?'دخول تجريبي دون بيانات شخصية':'Enter demo without personal information'}</button><p>{i18n.language==='ar'?'استخدم بيانات وهمية فقط.':'Use fictional information only.'}</p>
+    {mode==='register'&&<label>{t('auth.name')}<input name="name" required autoComplete="name"/></label>}
+    <label>{t('auth.email')}<input name="email" type="email" required autoComplete="email"/></label>
+    {mode!=='forgot'&&<label>{t('auth.password')}<div className="password-field"><input name="password" type={showPassword?'text':'password'} required minLength={6} autoComplete={mode==='login'?'current-password':'new-password'}/><button type="button" onClick={()=>setShowPassword(v=>!v)} aria-pressed={showPassword} aria-label={showPassword?(i18n.language==='ar'?'إخفاء كلمة المرور':'Hide password'):(i18n.language==='ar'?'إظهار كلمة المرور':'Show password')}>{showPassword?(i18n.language==='ar'?'إخفاء':'Hide'):(i18n.language==='ar'?'إظهار':'Show')}</button></div></label>}
+    {mode==='register'&&<><label>{t('auth.confirm')}<input name="confirm" type={showPassword?'text':'password'} required/></label><label>{t('auth.organization')}<input name="organization"/></label></>}
+    {error&&<div className="form-error" role="alert" aria-live="polite">{error}</div>}<button className="primary full" disabled={loading} type="submit">{loading?'…':mode==='login'?t('auth.signIn'):mode==='register'?t('auth.register'):t('auth.submit')}</button>
+    {mode==='login'&&<div className="auth-links"><button type="button" onClick={()=>setMode('forgot')}>{t('auth.forgot')}</button><button type="button" onClick={()=>setMode('register')}>{t('auth.noAccount')} {t('auth.register')}</button></div>}
+    {mode!=='login'&&<button type="button" className="text-btn" onClick={()=>setMode('login')}>{t('auth.login')}</button>}
+  </form></section></main>
+}
+
+function PageHead({title,subtitle,action}:{title:string,subtitle?:string,action?:ReactNode}){return <div className="page-head"><div><h1>{title}</h1>{subtitle&&<p>{subtitle}</p>}</div>{action}</div>}
+
+function Dashboard({user,facility}:{user:User,facility:Facility}){
+  const {t,i18n}=useTranslation();const navigate=useNavigate();const [items,setItems]=useState<Assessment[]>([]);const [loading,setLoading]=useState(true);const [loadError,setLoadError]=useState('')
+  const [summary,setSummary]=useState<{total_assessments:number,completed_assessments:number,verification_assessments:number,generated_reports:number,latest_assessment:any}|null>(null)
+  useEffect(()=>{Promise.all([api('/assessments'),api('/dashboard')]).then(([assessments,data])=>{setItems(assessments);setSummary(data)}).catch(()=>setLoadError(t('common.loadError'))).finally(()=>setLoading(false))},[t])
+  const latest=summary?.latest_assessment
+  return <>
+    <section className="dashboard-hero">
+      <div className="hero-image" aria-hidden="true"/>
+      <div className="hero-copy">
+        <p className="eyebrow">{t('dashboard.welcome')}، <strong>{user.name}</strong></p>
+        <h1>{t('dashboard.heroTitle')}</h1>
+        <p>{t('dashboard.heroText')}</p>
+        <button className="hero-action" onClick={()=>navigate('/new')}><Plus size={18}/>{t('dashboard.start')}</button>
+      </div>
+    </section>
+    {loading?<div className="card loading-card"><div className="skeleton"/><div className="skeleton"/></div>:loadError?<div className="form-error" role="alert">{loadError}</div>:summary&&<>
+      <div className="metric-grid">
+        <Metric icon={ClipboardCheck} value={summary.total_assessments} label={t('dashboard.total')}/>
+        <Metric icon={CheckCircle2} value={summary.completed_assessments} label={t('dashboard.completed')}/>
+        <Metric icon={AlertTriangle} value={summary.verification_assessments} label={t('dashboard.verification')}/>
+        <Metric icon={FileText} value={summary.generated_reports} label={t('dashboard.reports')}/>
+      </div>
+      <div className="dashboard-content-grid">
+        <section className="card recent">
+          <div className="card-head"><h2>{t('dashboard.recent')}</h2>{items.length>0&&<button className="text-btn" onClick={()=>navigate('/history')}>{t('dashboard.viewAll')}</button>}</div>
+          {items.length?items.slice(0,4).map(a=><button className="assessment-row" key={a.id} aria-label={`${assessmentName(a,t)}${a.assessment_name?` — ${t('dashboard.assessmentLabel',{id:a.id})}`:''} — ${a.facility_name}`} onClick={()=>navigate(a.status==='draft'?`/new?resume=${a.id}`:`/assessment/${a.id}`)}>
+            <div className="facility-mark">{a.categories.includes('parking')?<Building2 size={18}/>:<ClipboardCheck size={18}/>}</div>
+            <div><strong><bdi>{assessmentName(a,t)}</bdi></strong><span>{a.assessment_name&&<>{t('dashboard.assessmentLabel',{id:a.id})} · </>}{a.categories.map(c=>t(`categories.${c}`)).join(' · ')}</span><small>{a.facility_name}</small></div>
+            <div className="row-meta"><Status status={a.status}/><small>{displayDate(a.assessment_date,i18n.language)}</small>{a.status==='draft'&&<span className="resume-label">{i18n.language==='ar'?'استكمال التقييم':'Resume Assessment'}</span>}</div>
+          </button>):<div className="recent-empty"><strong>{t('dashboard.empty')}</strong><p>{t('dashboard.emptyText')}</p><button className="secondary" onClick={()=>navigate('/new')}><Plus size={16}/>{t('dashboard.start')}</button></div>}
+        </section>
+        <section className="card latest-result">
+          <div className="card-head"><h2>{t('dashboard.latest')}</h2></div>
+          {latest?<><div className="latest-layout">{latest.image_id?<div className="latest-thumb"><ImagePreview id={latest.image_id} alt={latest.facility_name}/></div>:<div className="latest-thumb latest-placeholder"><Building2 size={28}/></div>}<div><span className="latest-category">{latest.categories.map((c:string)=>t(`categories.${c}`)).join(' · ')}</span><strong><bdi>{assessmentName(latest,t)}</bdi></strong><small>{latest.facility_name}{latest.assessment_name&&<> · {t('dashboard.assessmentLabel',{id:latest.id})}</>}</small><Status status={latest.status}/></div></div>{latest.readiness_score!==null&&latest.readiness_score!==undefined&&<div className="latest-score"><span>{t('results.readiness')}</span><strong>{latest.readiness_score}</strong></div>}<button className="secondary full-report" onClick={()=>navigate(`/assessment/${latest.id}`)}>{t('dashboard.viewReport')}<ChevronRight size={16}/></button></>:<div className="latest-empty"><div className="empty-art"><ClipboardCheck size={26}/></div><strong>{t('dashboard.noResult')}</strong><p>{t('dashboard.noResultText')}</p></div>}
+        </section>
+      </div>
+      <section className="card registered-facility-card">
+        <div className="facility-mark"><Building2 size={20}/></div>
+        <div className="registered-facility-details">
+          <h2>{t('dashboard.registeredFacility')}</h2>
+          <strong>{facility.name}</strong>
+          <p>{facilityType(facility,t)} · {t('facility.makkahCity')}</p>
+          <small>{t('facility.publicId')}: {facility.public_id||'—'}</small>
+        </div>
+        <button className="text-btn" onClick={()=>navigate('/facility')}>{t('dashboard.viewFacility')}</button>
+      </section>
+    </>}
+  </>
+}
+function Metric({icon:Icon,value,label}:{icon:any,value:number,label:string}){return <div className="metric-card"><div className="metric-icon"><Icon size={20}/></div><div><strong>{value}</strong><span>{label}</span></div></div>}
+const workflowStatusKeys:Record<string,string>={draft:'draft',awaiting_analysis:'awaitingAnalysis',analyzing:'analyzing',needs_info:'additionalInfo',verification:'additionalInfo',completed:'completed',failed:'analysisFailed'}
+const workflowStatusClasses:Record<string,string>={draft:'draft',awaiting_analysis:'draft',analyzing:'analyzing',needs_info:'verify',verification:'verify',completed:'meets',failed:'notMeet'}
+function Status({status}:{status:string}){const {t}=useTranslation();const key=workflowStatusKeys[status]||'unknownStatus';const cls=workflowStatusClasses[status]||'draft';return <span className={`status ${cls}`}>{t(`common.${key}`)}</span>}
+
+const categoryKeys=['parking','ramps','entrances','elevators','indoor'] as const
+const workflowSteps=(t:TFunction)=>[t('assessment.stepInfo'),t('assessment.stepCategories'),t('assessment.images'),t('assessment.measurements'),t('analysis.title')]
+
+type WorkflowForm={name:string,facility:string,type:string,location:string,date:string,notes:string}
+type WorkflowSnapshot={step:number,assessmentId:number|null,originalAssessmentId:number|null,reassessmentSource:Assessment|null,savedName:string|null,savedDate:string,legacyName:string,form:WorkflowForm,selected:string[],savedSelected:string[],files:AssessmentImage[],measurements:Record<string,string>}
+
+function NewAssessment(){
+  const {t,i18n}=useTranslation();const navigate=useNavigate()
+  const location=useLocation()
+  const [initial]=useState<WorkflowSnapshot|null>(()=>{
+    if(!location.state?.restoreAssessment)return null
+    const stored=sessionStorage.getItem('muhayya-assessment-return')
+    if(!stored)return null
+    try{return JSON.parse(stored) as WorkflowSnapshot}
+    catch(error){console.error('Unable to restore assessment form',error);return null}
+  })
+  const restored=useRef(Boolean(initial))
+  const [searchParams]=useSearchParams()
+  const [step,setStep]=useState(initial?.step??1);const [assessmentId,setAssessmentId]=useState<number|null>(initial?.assessmentId??null)
+  const [originalAssessmentId,setOriginalAssessmentId]=useState<number|null>(initial?.originalAssessmentId??null)
+  const [reassessmentSource,setReassessmentSource]=useState<Assessment|null>(initial?.reassessmentSource??null)
+  const [savedName,setSavedName]=useState<string|null>(initial?.savedName??null);const [legacyName,setLegacyName]=useState(initial?.legacyName??'')
+  const [savedDate,setSavedDate]=useState(initial?.savedDate??'')
+  const [nameError,setNameError]=useState('')
+  const [facility,setRegisteredFacility]=useState<Facility|null>(null)
+  const [form,setForm]=useState<WorkflowForm>(()=>initial?.form??{name:'',facility:'',type:'',location:'',date:new Date().toISOString().slice(0,10),notes:''})
+  const [selected,setSelected]=useState<string[]>(initial?.selected??[]);const [files,setFiles]=useState<AssessmentImage[]>(initial?.files??[])
+  const [savedSelected,setSavedSelected]=useState<string[]>(initial?.savedSelected??[])
+  const [measurements,setMeasurements]=useState<Record<string,string>>(initial?.measurements??{});const [error,setError]=useState('')
+  const [busy,setBusy]=useState(false);const [analysisAvailable,setAnalysisAvailable]=useState<boolean|null>(null)
+  useEffect(()=>{api('/facilities/me').then(f=>{setRegisteredFacility(f);if(f)setForm(v=>({...v,facility:f.name,type:f.facility_type,location:f.location||''}))}).catch(()=>setRegisteredFacility(null))},[])
+  useEffect(()=>{
+    if(restored.current){sessionStorage.removeItem('muhayya-assessment-return');restored.current=false;return}
+    const resumeId=searchParams.get('resume')
+    const reassessId=searchParams.get('reassess')
+    const targetId=resumeId||reassessId
+    if(!targetId)return
+    if(reassessId)setOriginalAssessmentId(Number(reassessId))
+    Promise.all([api(`/assessments/${targetId}`),api(`/assessments/${targetId}/images`)])
+      .then(([assessment,images])=>{
+        if(resumeId){
+          const fallback=t('dashboard.assessmentLabel',{id:assessment.id})
+          setAssessmentId(Number(resumeId));setSavedName(assessment.assessment_name);setLegacyName(fallback)
+          setSavedDate(assessment.assessment_date)
+          setForm(v=>({...v,name:assessment.assessment_name||fallback,date:assessment.assessment_date,notes:assessment.notes||''}))
+        }else{
+          setReassessmentSource(assessment)
+          setForm(v=>({...v,date:assessment.assessment_date,notes:assessment.notes||''}))
+        }
+        setSelected(Array.isArray(assessment.categories)?assessment.categories:[])
+        setSavedSelected(resumeId&&Array.isArray(assessment.categories)?assessment.categories:[])
+        setMeasurements(assessment.measurements||{})
+        setFiles(resumeId?images:[])
+        setStep(resumeId?assessment.workflow_step||3:1)
+      })
+      .catch(()=>setError(i18n.language==='ar'?'تعذر استئناف المسودة':'Unable to resume the draft'))
+  },[searchParams])
+  const input=useRef<HTMLInputElement>(null)
+  const nameInput=useRef<HTMLInputElement>(null)
+  const steps=workflowSteps(t)
+  const refreshAnalysisAvailability=async()=>{
+    try{const status=await api('/analysis/status');setAnalysisAvailable(Boolean(status.available))}
+    catch{setAnalysisAvailable(false)}
+  }
+  useEffect(()=>{refreshAnalysisAvailability()},[])
+
+  const guidance:Record<string,{title:string,items:string[]}>={
+    parking:{title:i18n.language==='ar'?'إرشادات تصوير المواقف المخصصة':'Accessible Parking Photography Guidance',items:i18n.language==='ar'?['صور مكان الوقوف كاملاً مع مسارات الوصول المجاورة','أدرج العلامات واللوحات والإشارات المرئية','تجنب الوقوف المركبة أمام العناصر المهمة','التقط زوايا إضافية عند وجود ازدحام بصري']:['Capture the complete parking space and adjacent access aisle','Include markings, signage, and identification','Avoid parked vehicles blocking important features','Use additional angles when visual obstructions exist']},
+    ramps:{title:i18n.language==='ar'?'إرشادات تصوير المنحدر':'Ramp Photography Guidance',items:i18n.language==='ar'?['أظهر بداية المنحدر ونهايته كاملة','أدرج الدرابزينات والعوائق القريبة','تجنب التقريب أو قص حواف المنحدر','التقط صوراً إضافية من عدة زوايا']:['Show the complete ramp from beginning to end','Include handrails and nearby obstructions','Avoid cropping the ramp edges','Capture additional angles when needed']},
+    entrances:{title:i18n.language==='ar'?'إرشادات تصوير المدخل':'Entrance Photography Guidance',items:i18n.language==='ar'?['أظهر المدخل ومسار الوصول المحيط به','أدرج فتحة الباب والعتبة إن ظهرتا','تجنب قص الباب أو العتبة','التقط مسار الدخول من الخارج والداخل']:['Capture the complete entrance and approach route','Include the door opening and threshold where visible','Avoid cropping important entrance details','Photograph approach routes from outside and inside']},
+    elevators:{title:i18n.language==='ar'?'إرشادات تصوير المصعد':'Elevator Photography Guidance',items:i18n.language==='ar'?['أظهر مدخل المصعد والباب كاملاً','أدرج لوحة التحكم والمساحة الداخلية عند توفرها','تجنب انعكاسات الإضاءة أو الازدحام','التقط مقطعاً واضحاً لأزرار التحكم']:['Show the elevator entrance and door completely','Include controls and relevant interior features','Avoid glare and visual obstruction','Capture controls clearly']},
+    indoor:{title:i18n.language==='ar'?'إرشادات تصوير المرافق الداخلية':'Indoor Facilities Photography Guidance',items:i18n.language==='ar'?['أظهر الممر أو المرفق المختار بالكامل','أدرج المسافات والعوائق المحيطة','تجنب الأشخاص أو المعلومات الخاصة','التقط زوايا إضافية عند الحاجة']:['Capture the complete selected indoor feature','Include surrounding clearances and obstructions','Avoid identifiable people and private information','Use additional angles when needed']},
+  }
+
+  const nameUpdate=()=>savedName===null&&form.name.trim()===legacyName?{}:{assessment_name:form.name.trim()}
+  const nextFromInfo=async()=>{
+    if(!validAssessmentName(form.name)){setNameError(t('assessment.nameInvalid'));nameInput.current?.focus();return}
+    setNameError('');setError('')
+    if(assessmentId){
+      setBusy(true)
+      try{
+        const updates={...nameUpdate(),assessment_date:form.date,notes:form.notes}
+        const result=await api(`/assessments/${assessmentId}`,{method:'PATCH',body:JSON.stringify(updates)})
+        setSavedName(result.assessment_name);setSavedDate(form.date)
+      }catch{setError(t('assessment.renameFailed'));return}
+      finally{setBusy(false)}
+    }
+    setStep(2)
+  }
+  const createAssessment=async()=>{
+    if(!facility||!selected.length)return
+    setBusy(true);setError('')
+    try{
+      if(assessmentId){
+        const r=await api(`/assessments/${assessmentId}`,{method:'PATCH',body:JSON.stringify({...nameUpdate(),assessment_date:form.date,notes:form.notes,categories:selected,workflow_step:3})})
+        setSavedName(r.assessment_name);setSavedDate(form.date);setSavedSelected(selected);setStep(3)
+      }else{
+        const r=await api('/assessments',{method:'POST',body:JSON.stringify({assessment_name:form.name.trim(),facility_name:facility.name,facility_type:facility.facility_type,location:facility.location,assessment_date:form.date,notes:form.notes,categories:selected,measurements,original_assessment_id:originalAssessmentId})})
+        setAssessmentId(r.id);setSavedName(r.assessment_name);setSavedDate(form.date);setSavedSelected(selected);setStep(3)
+      }
+    }catch(e){setError(e instanceof Error?e.message:'Unable to create assessment')}
+    finally{setBusy(false)}
+  }
+  const addFiles=async(list:FileList|null)=>{
+    if(!list||!assessmentId)return
+    setBusy(true);setError('')
+    const fd=new FormData()
+    for(const file of Array.from(list)){if(!['image/jpeg','image/png'].includes(file.type)){setError(i18n.language==='ar'?'يرجى اختيار ملفات JPG أو PNG فقط':'Only JPG and PNG files are supported');continue}fd.append('files',file)}
+    fd.append('category',selected[0]||'indoor');fd.append('note','')
+    try{if(Array.from(fd.entries()).some(x=>x[0]==='files')){const r=await api(`/assessments/${assessmentId}/images`,{method:'POST',body:fd});setFiles(v=>[...v,...r])}}catch(e){setError(e instanceof Error?e.message:'Upload failed')}
+    finally{setBusy(false)}
+  }
+  const savePhotoStep=async()=>{if(!assessmentId)return;setBusy(true);setError('');try{await api(`/assessments/${assessmentId}`,{method:'PATCH',body:JSON.stringify({workflow_step:4})});setStep(4)}catch(e){setError(e instanceof Error?e.message:t('common.actionError'))}finally{setBusy(false)}}
+  const saveMeasurements=async()=>{if(!assessmentId)return;setBusy(true);setError('');try{await api(`/assessments/${assessmentId}`,{method:'PATCH',body:JSON.stringify({measurements,workflow_step:5})});setStep(5)}catch(e){setError(e instanceof Error?e.message:t('common.actionError'))}finally{setBusy(false)}}
+  const editFacility=()=>{
+    const snapshot:WorkflowSnapshot={step,assessmentId,originalAssessmentId,reassessmentSource,savedName,savedDate,legacyName,form,selected,savedSelected,files,measurements}
+    try{sessionStorage.setItem('muhayya-assessment-return',JSON.stringify(snapshot));navigate('/facility',{state:{assessmentReturn:location.pathname+location.search}})}
+    catch{setError(t('common.actionError'))}
+  }
+  const runAnalysis=async()=>{if(!assessmentId)return;if(!analysisAvailable){setError(t('analysis.unavailable'));return}setBusy(true);setError('');try{await api(`/assessments/${assessmentId}/analyze`,{method:'POST',body:'{}'});navigate(`/assessment/${assessmentId}`)}catch(e){const message=e instanceof Error?e.message:'';if(message.toLowerCase().includes('currently unavailable')){setAnalysisAvailable(false);setError(t('analysis.unavailable'))}else setError(message||t('common.actionError'))}finally{setBusy(false)}}
+  const removeImage=async(id:number)=>{if(!confirm(t('common.delete')+'?'))return;await api(`/images/${id}`,{method:'DELETE'});setFiles(v=>v.filter(f=>f.id!==id))}
+
+  return <>
+    <PageHead title={t('assessment.title')} subtitle={t('dashboard.subtitle')}/>
+    <div className="assessment-workspace"><main className="workspace-main"><div className="workflow-progress" aria-label={i18n.language==='ar'?'خطوات التقييم':'Assessment steps'}>{steps.map((label,i)=><button key={label} aria-current={step===i+1?'step':undefined} className={step===i+1?'active':step>i+1?'complete':''} onClick={()=>i+1<step&&setStep(i+1)}><span>{step>i+1?<Check size={14}/>:i+1}</span><b>{label}</b></button>)}</div>
+      <section className="card workspace-card">
+        {step===1&&<div><div className="section-heading"><p className="eyebrow">01</p><h2>{t('assessment.stepInfo')}</h2><p>{i18n.language==='ar'?'بيانات المنشأة المسجلة تظهر تلقائياً':'Your registered facility information is loaded automatically.'}</p></div>
+          {reassessmentSource&&<p className="assessment-origin">{t('assessment.reassessmentOf')}: <bdi>{assessmentName(reassessmentSource,t)}</bdi> · {t('dashboard.assessmentLabel',{id:reassessmentSource.id})}</p>}
+          {facility?<div className="registered-facility"><div className="facility-mark"><Building2 size={20}/></div><div><b><bdi>{facility.name}</bdi></b><small>{facilityType(facility,t)} · {t('facility.makkahCity')}</small></div><button type="button" className="text-btn" onClick={editFacility}><Pencil size={16}/>{i18n.language==='ar'?'تعديل بيانات المنشأة':'Edit Facility Details'}</button></div>:<div className="form-error">{i18n.language==='ar'?'يجب تسجيل المنشأة قبل إنشاء تقييم':'Facility registration is required before creating an assessment'}</div>}
+          <div className="form-grid spacious assessment-detail-fields"><label className="span-2"><span>{t('assessment.name')} <span aria-hidden="true">*</span></span><input ref={nameInput} dir="auto" required maxLength={160} value={form.name} placeholder={t('assessment.namePlaceholder')} aria-invalid={Boolean(nameError)} aria-describedby={`assessment-name-help${nameError?' assessment-name-error':''}`} onChange={e=>{setForm({...form,name:e.target.value});setNameError('')}}/><small id="assessment-name-help">{t('assessment.nameHelp')}</small>{nameError&&<small id="assessment-name-error" className="assessment-name-error" role="alert">{nameError}</small>}</label></div>
+          <div className="form-grid spacious assessment-detail-fields"><label>{t('assessment.date')}<input type="date" value={form.date} onChange={e=>setForm({...form,date:e.target.value})}/></label><label className="span-2">{t('assessment.notes')}<textarea value={form.notes} onChange={e=>setForm({...form,notes:e.target.value})}/></label></div></div>}
+        {step===2&&<div><div className="section-heading"><p className="eyebrow">02</p><h2>{t('assessment.selectCategories')}</h2><p>{i18n.language==='ar'?'اختر فئة الوصول المراد تقييمها':'Choose the accessibility feature to assess.'}</p></div><div className="category-grid">{categoryKeys.map((key,i)=>{const Icon=[LayoutGrid,ChevronRight,ShieldCheck,Building2,UserRound][i];return <button type="button" aria-pressed={selected.includes(key)} className={`category-card ${selected.includes(key)?'selected':''}`} key={key} onClick={()=>setSelected(selected.includes(key)?selected.filter(x=>x!==key):[...selected,key])}><div className="category-icon"><Icon size={21}/></div><div><strong>{t(`categories.${key}`)}</strong><span>{t(`categories.${key}Description`)}</span></div><span className="category-check">{selected.includes(key)&&<Check size={15}/>}</span></button>})}</div></div>}
+        {step===3&&<div><div className="section-heading"><p className="eyebrow">03</p><h2>{t('assessment.images')}</h2><p>{t('assessment.uploadText')}</p></div>
+          {selected[0]&&<section className="photography-guidance" aria-labelledby="photography-guidance-title"><h3>{t('assessment.photoHeading')}</h3><h4 id="photography-guidance-title">{guidance[selected[0]].title}</h4><ul>{guidance[selected[0]].items.map(item=><li key={item}>{item}</li>)}</ul><p className="guidance-privacy">{i18n.language==='ar'?'تجنّب تصوير الأشخاص أو لوحات المركبات أو الوثائق الشخصية.':'Avoid identifiable people, vehicle plates, and private documents.'}</p></section>}
+          <div className="dropzone" onDragOver={e=>e.preventDefault()} onDrop={e=>{e.preventDefault();addFiles(e.dataTransfer.files)}}><div className="upload-icon"><UploadCloud size={28}/></div><h3>{t('assessment.uploadTitle')}</h3><p>{t('assessment.uploadText')} · JPG, JPEG, PNG · {i18n.language==='ar'?'حتى 10 ميجابايت':'Up to 10 MB'}</p><button type="button" className="secondary" onClick={()=>input.current?.click()}><Plus size={16}/>{t('assessment.browse')}</button><input ref={input} hidden aria-label={t('assessment.browse')} type="file" accept=".jpg,.jpeg,.png,image/jpeg,image/png" multiple onChange={e=>addFiles(e.target.files)}/></div>{files.length>0&&<div className="image-grid">{files.map(f=><div className="image-thumb" key={f.id}><ImagePreview id={f.id} alt={f.filename}/><button type="button" aria-label={i18n.language==='ar'?`إزالة ${f.filename}`:`Remove ${f.filename}`} onClick={()=>removeImage(f.id)}><X size={15}/></button><span>{f.filename}</span></div>)}</div>}</div>}
+        {step===4&&<MeasurementStep category={selected[0]||'indoor'} values={measurements} setValues={setMeasurements}/>}
+        {step===5&&<div className="run-step"><div className="run-symbol"><ClipboardCheck size={34}/></div><h2>{t('analysis.title')}</h2><p>{t('analysis.readyText')}</p><div className={`analysis-availability ${analysisAvailable?'available':'unavailable'}`} role="status" aria-live="polite">{analysisAvailable===null?t('analysis.checking'):analysisAvailable?t('analysis.available'):t('analysis.unavailable')}</div><button type="button" className="text-btn" onClick={refreshAnalysisAvailability}>{t('analysis.checkAgain')}</button><div className="run-summary"><span><b><bdi>{form.name}</bdi></b><small>{form.facility} · {selected.map(c=>t(`categories.${c}`)).join('، ')}</small></span><span><b>{files.length}</b><small>{i18n.language==='ar'?'صورة مرفوعة':'uploaded photos'}</small></span></div></div>}
+        {error&&<div className="form-error" role="alert">{error}</div>}
+        <div className="workflow-actions">{step>1&&<button className="secondary" onClick={()=>setStep(step-1)}>{t('common.previous')}</button>}<span/>{step===5&&analysisAvailable&&busy&&<p role="status" aria-live="polite">{t('analysis.processing')}</p>}<button className="primary" disabled={busy||(step===1&&!facility)||(step===2&&!selected.length)||(step===3&&!assessmentId)||(step===5&&(!files.length||!analysisAvailable))} onClick={()=>{if(step===1)nextFromInfo();else if(step===2)createAssessment();else if(step===3)savePhotoStep();else if(step===4)saveMeasurements();else runAnalysis()}}>{step===5?busy?t('analysis.processing'):t('analysis.analyze'):t('common.next')}</button></div>
+      </section>
+    </main><aside className="assessment-summary"><div className="summary-head"><span>{i18n.language==='ar'?'ملخص التقييم':'Assessment summary'}</span><b>{step}/5</b></div><div className="summary-facility"><div className="facility-mark"><Building2 size={18}/></div><div><b><bdi>{facility?.name||'—'}</bdi></b><small>{facility?`${facilityType(facility,t)} · ${t('facility.makkahCity')}`:t('assessment.facilityType')}</small></div></div><div className="summary-list"><p><span>{t('assessment.name')}</span><b><bdi>{assessmentId?(savedName||legacyName||'—'):'—'}</bdi></b></p><p><span>{t('assessment.date')}</span><b>{savedDate?displayDate(savedDate,i18n.language):'—'}</b></p><p><span>{i18n.language==='ar'?'الفئات المختارة':'Selected categories'}</span><b>{savedSelected.length}</b></p><p><span>{t('assessment.images')}</span><b>{files.length}</b></p></div><div className="summary-categories"><b>{i18n.language==='ar'?'الفئات المختارة':'Selected categories'}</b>{savedSelected.length?savedSelected.map(c=><span key={c}><Check size={13}/>{t(`categories.${c}`)}</span>):<small>{i18n.language==='ar'?'لم يتم الاختيار بعد':'Not selected yet'}</small>}</div></aside></div>
+  </>
+}
+
+function MeasurementStep({category,values,setValues}:{category:string,values:Record<string,string>,setValues:(v:Record<string,string>)=>void}){
+  const {i18n,t}=useTranslation();const fields:Record<string,{key:string,label:string,unit:string}[]>={
+    parking:[{key:'parking_width',label:i18n.language==='ar'?'عرض مكان الوقوف':'Parking bay width',unit:'cm'},{key:'parking_route_width',label:i18n.language==='ar'?'عرض مسار الوصول':'Access route width',unit:'cm'}],
+    ramps:[{key:'ramp_width',label:i18n.language==='ar'?'عرض المنحدر':'Ramp width',unit:'cm'},{key:'ramp_slope',label:i18n.language==='ar'?'ميل المنحدر':'Ramp slope',unit:'%'},{key:'ramp_run',label:i18n.language==='ar'?'طول الجزء الأفقي':'Ramp run',unit:'cm'}],
+    entrances:[{key:'door_clear_width',label:i18n.language==='ar'?'عرض الفتحة الصافية':'Door clear opening',unit:'cm'},{key:'threshold_height',label:i18n.language==='ar'?'ارتفاع العتبة':'Threshold height',unit:'cm'}],
+    elevators:[{key:'elevator_door_width',label:i18n.language==='ar'?'عرض باب المصعد':'Elevator door width',unit:'cm'},{key:'elevator_control_height',label:i18n.language==='ar'?'ارتفاع أزرار التحكم':'Control height',unit:'cm'}],
+    indoor:[{key:'corridor_width',label:i18n.language==='ar'?'عرض الممر':'Corridor width',unit:'cm'},{key:'counter_height',label:i18n.language==='ar'?'ارتفاع المنضدة':'Counter height',unit:'cm'}],
+  }
+  const updateValue=(key:string,value:string)=>{
+    const next={...values,[key]:value}
+    if(value)next[`${key}_source`]='user-provided'
+    else delete next[`${key}_source`]
+    setValues(next)
+  }
+  return <div><div className="section-heading"><p className="eyebrow">04</p><h2>{t('assessment.measurements')}</h2><p>{t('assessment.measurementGuidance')}</p></div><div className="measurement-grid">{(fields[category]||fields.indoor).map(field=><label key={field.key}>{field.label}<div className="unit-input"><input type="number" min="0" step="any" value={values[field.key]||''} onChange={e=>updateValue(field.key,e.target.value)} aria-describedby={`${field.key}-source`}/><span>{field.unit}</span></div><small id={`${field.key}-source`}>{values[field.key]?i18n.language==='ar'?'مصدر القياس: إدخال المستخدم':'Source: user-provided':i18n.language==='ar'?'لم يُدخل':'Not entered'}</small></label>)}</div></div>
+}
+
+function AssessmentNameEditor({assessment,onSaved,onCancel}:{assessment:Assessment,onSaved:(name:string)=>void,onCancel:()=>void}){
+  const {t}=useTranslation()
+  const [name,setName]=useState(assessmentName(assessment,t));const [error,setError]=useState('');const [busy,setBusy]=useState(false)
+  const inputId=`assessment-name-edit-${assessment.id}`
+  const save=async(event:FormEvent)=>{
+    event.preventDefault()
+    if(!validAssessmentName(name)){setError(t('assessment.nameInvalid'));return}
+    setBusy(true);setError('')
+    try{
+      const result=await api(`/assessments/${assessment.id}`,{method:'PATCH',body:JSON.stringify({assessment_name:name.trim()})})
+      onSaved(result.assessment_name)
+    }catch{setError(t('assessment.renameFailed'))}
+    finally{setBusy(false)}
+  }
+  return <form className="assessment-name-editor" onSubmit={save}><label htmlFor={inputId}>{t('assessment.name')}</label><input id={inputId} dir="auto" autoFocus required maxLength={160} value={name} aria-invalid={Boolean(error)} aria-describedby={error?`${inputId}-error`:undefined} onChange={event=>{setName(event.target.value);setError('')}}/>{error&&<p id={`${inputId}-error`} className="assessment-name-error" role="alert">{error}</p>}<div><button className="primary" type="submit" disabled={busy}>{t('common.save')}</button><button className="secondary" type="button" disabled={busy} onClick={onCancel}>{t('common.cancel')}</button></div></form>
+}
+
+function HistoryActions({assessment,onRename,onDelete}:{assessment:Assessment,onRename:()=>void,onDelete:()=>void}){
+  const {t,i18n}=useTranslation();const navigate=useNavigate();const [open,setOpen]=useState(false)
+  const container=useRef<HTMLDivElement>(null);const trigger=useRef<HTMLButtonElement>(null)
+  const ar=i18n.language==='ar'
+  useEffect(()=>{
+    if(!open)return
+    container.current?.querySelector<HTMLButtonElement>('[role="menuitem"]')?.focus()
+    const outside=(event:MouseEvent)=>{if(!container.current?.contains(event.target as Node))setOpen(false)}
+    document.addEventListener('pointerdown',outside)
+    return()=>document.removeEventListener('pointerdown',outside)
+  },[open])
+  const close=()=>{setOpen(false);trigger.current?.focus()}
+  return <div className="history-actions"><button className="secondary history-primary" type="button" onClick={()=>navigate(assessment.status==='draft'?`/new?resume=${assessment.id}`:`/assessment/${assessment.id}`)}>{assessment.status==='draft'?(ar?'استكمال التقييم':'Resume Assessment'):(ar?'عرض التقييم':'View Assessment')}</button>
+    <div className="history-menu" ref={container}><button ref={trigger} className="icon-btn" type="button" aria-label={`${ar?'إجراءات التقييم':'Assessment actions'} — ${assessmentName(assessment,t)}`} aria-haspopup="menu" aria-expanded={open} onClick={()=>setOpen(!open)}><MoreVertical size={19}/></button>
+      {open&&<div className="history-menu-items" role="menu" onKeyDown={event=>{
+        if(event.key==='Escape'){event.preventDefault();close();return}
+        if(event.key==='Tab'){setOpen(false);return}
+        if(!['ArrowDown','ArrowUp','Home','End'].includes(event.key))return
+        event.preventDefault()
+        const buttons=Array.from(container.current?.querySelectorAll<HTMLButtonElement>('[role="menuitem"]')||[])
+        const index=buttons.indexOf(document.activeElement as HTMLButtonElement)
+        const next=event.key==='Home'?0:event.key==='End'?buttons.length-1:event.key==='ArrowDown'?(index+1)%buttons.length:(index-1+buttons.length)%buttons.length
+        buttons[next]?.focus()
+      }}>
+        <button role="menuitem" type="button" onClick={()=>{setOpen(false);onRename()}}>{t('assessment.rename')}</button>
+        <button role="menuitem" type="button" onClick={()=>{setOpen(false);navigate(`/assessment/${assessment.id}`)}}>{ar?'عرض التفاصيل':'View Details'}</button>
+        <button role="menuitem" type="button" onClick={()=>{setOpen(false);navigate(`/new?reassess=${assessment.id}`)}}>{ar?'إعادة التقييم':'Reassess'}</button>
+        <button role="menuitem" type="button" className="danger" onClick={()=>{close();onDelete()}}>{ar?'حذف التقييم':'Delete Assessment'}</button>
+      </div>}
+    </div>
+  </div>
+}
+
+function HistoryPage(){
+  const {t,i18n}=useTranslation();const navigate=useNavigate();const [items,setItems]=useState<Assessment[]>([]);const [query,setQuery]=useState('');const [filter,setFilter]=useState('all');const [error,setError]=useState('');const [editingId,setEditingId]=useState<number|null>(null)
+  useEffect(()=>{api('/assessments').then(setItems).catch(()=>setError(t('common.loadError')))},[t])
+  const filtered=items.filter(a=>(assessmentName(a,t).toLowerCase().includes(query.toLowerCase())||a.facility_name.toLowerCase().includes(query.toLowerCase())||a.categories.some(c=>t(`categories.${c}`).toLowerCase().includes(query.toLowerCase())))&&(filter==='all'||a.status===filter))
+  const remove=async(id:number)=>{if(!confirm(t('common.delete')+'?'))return;try{await api(`/assessments/${id}`,{method:'DELETE'});setItems(v=>v.filter(a=>a.id!==id))}catch{setError(t('common.actionError'))}}
+  return <><PageHead title={t('nav.history')}/>{error&&<div className="form-error" role="alert">{error}</div>}<section className="card table-card"><div className="table-tools"><div className="search-box"><Search size={18}/><input aria-label={t('common.search')} placeholder={t('common.search')} value={query} onChange={e=>setQuery(e.target.value)}/></div><select aria-label={t('common.filter')} value={filter} onChange={e=>setFilter(e.target.value)}><option value="all">{t('common.filter')}</option><option value="draft">{t('common.draft')}</option><option value="completed">{t('common.completed')}</option><option value="verification">{t('common.additionalInfo')}</option><option value="failed">{t('common.analysisFailed')}</option></select></div><div className="table-wrap"><table><thead><tr><th>{t('assessment.name')}</th><th>{t('common.facility')}</th><th>{t('common.category')}</th><th>{t('common.date')}</th><th>{t('common.status')}</th><th>{t('common.actions')}</th></tr></thead><tbody>{filtered.map(a=><tr key={a.id}><td>{editingId===a.id?<AssessmentNameEditor assessment={a} onCancel={()=>setEditingId(null)} onSaved={name=>{setItems(items=>items.map(item=>item.id===a.id?{...item,assessment_name:name}:item));setEditingId(null)}}/>:<><button className="link" onClick={()=>navigate(a.status==='draft'?`/new?resume=${a.id}`:`/assessment/${a.id}`)}><bdi>{assessmentName(a,t)}</bdi></button>{a.assessment_name&&<small className="assessment-reference">{t('dashboard.assessmentLabel',{id:a.id})}</small>}</>}</td><td><bdi>{a.facility_name}</bdi></td><td>{a.categories.map(c=>t(`categories.${c}`)).join('، ')}</td><td>{displayDate(a.assessment_date,i18n.language)}</td><td><Status status={a.status}/></td><td><HistoryActions assessment={a} onRename={()=>setEditingId(a.id)} onDelete={()=>remove(a.id)}/></td></tr>)}</tbody></table></div>{filtered.length===0&&<div className="empty"><Search size={28}/><b>{t('reports.empty')}</b></div>}</section></>
+}
+
+function ImagePreview({id,alt}:{id:number,alt:string}){
+  const [src,setSrc]=useState('')
+  useEffect(()=>{let active=true;let objectUrl='';const run=async()=>{const token=getToken();const r=await demoFetch(`${API}/images/${id}/file`,{headers:token?{Authorization:`Bearer ${token}`}:{}});if(r.ok){const blob=await r.blob();if(active){objectUrl=URL.createObjectURL(blob);setSrc(objectUrl)}}};run();return()=>{active=false;if(objectUrl)URL.revokeObjectURL(objectUrl)}},[id])
+  return src?<img src={src} alt={alt}/>:<div className="no-image"><ImageIcon size={34}/></div>
+}
+
+function AssessmentPage(){
+  const {t,i18n}=useTranslation();const {id}=useParams();const navigate=useNavigate();const [assessment,setAssessment]=useState<any|null>(null);const [images,setImages]=useState<AssessmentImage[]>([]);const [results,setResults]=useState<any[]>([]);const [measurements,setMeasurements]=useState<any[]>([]);const [tab,setTab]=useState<'images'|'results'>('images');const [loadError,setLoadError]=useState('');const [renaming,setRenaming]=useState(false)
+  useEffect(()=>{
+    if(!id)return
+    Promise.all([api(`/assessments/${id}`),api(`/assessments/${id}/images`),api(`/assessments/${id}/results`),api(`/assessments/${id}/measurements`)]).then(([a,imgs,analysis,records])=>{setAssessment(a);setImages(imgs);setResults(analysis);setMeasurements(records)}).catch(()=>setLoadError(t('common.loadError')))
+  },[id,t])
+  if(loadError)return <div className="form-error" role="alert">{loadError}</div>
+  if(!assessment)return <div className="card loading-card"><div className="skeleton"/></div>
+  const criterionResults=results.flatMap(result=>result.criterion_evaluations||[])
+  const estimatedMeasurements=results.flatMap(result=>result.estimated_measurements||[])
+  const statusCount=(status:string)=>criterionResults.filter(item=>item.status===status).length
+    const sourceLabel=(source:string)=>{const sourceKey:Record<string,string>={'user-provided':'userProvided','ai-estimated':'modelEstimated','model_estimated':'modelEstimated',verified:'verified',missing:'missing'};return t(`results.sources.${sourceKey[source]||'unknown'}`)}
+    const criterionStatusClass=(status:string)=>status==='meets'?'meets':status==='does_not_meet'?'notMeet':'verify'
+  return <><PageHead title={assessmentName(assessment,t)} subtitle={`${t('dashboard.assessmentLabel',{id:assessment.id})} · ${assessment.facility_name} · ${displayDate(assessment.assessment_date,i18n.language)} · ${assessment.categories.map((c:string)=>t(`categories.${c}`)).join(' · ')}`} action={<div className="page-actions"><Status status={assessment.status}/><button className="secondary" onClick={()=>setRenaming(true)}>{t('assessment.rename')}</button><button className="secondary" onClick={()=>navigate(`/new?reassess=${assessment.id}`)}><RefreshCw size={16}/>{i18n.language==='ar'?'إعادة التقييم':'Start Reassessment'}</button><button className="secondary" onClick={()=>navigate('/reports')}><FileText size={17}/>{t('nav.reports')}</button></div>}/>{renaming&&<section className="card assessment-rename-card"><AssessmentNameEditor assessment={assessment} onCancel={()=>setRenaming(false)} onSaved={name=>{setAssessment((current:Assessment)=>({...current,assessment_name:name}));setRenaming(false)}}/></section>}<div className="tabs"><button className={tab==='images'?'active':''} onClick={()=>setTab('images')}>{t('assessment.images')}</button><button className={tab==='results'?'active':''} onClick={()=>setTab('results')}>{t('results.title')}</button></div>
+    {tab==='images'?<section className="assessment-detail-grid"><div className="card image-gallery">{images.length?images.map(img=><div className="detail-image" key={img.id}><ImagePreview id={img.id} alt={img.filename}/><div><b>{t(`categories.${img.category||assessment.categories[0]||'indoor'}`)}</b><span>{img.filename}</span></div></div>):<div className="empty"><ImageIcon size={30}/><b>{t('analysis.noImages')}</b></div>}</div><aside className="card detail-summary"><h2>{t('assessment.stepInfo')}</h2><dl><dt>{t('assessment.name')}</dt><dd><bdi>{assessmentName(assessment,t)}</bdi></dd><dt>{t('common.facility')}</dt><dd><bdi>{assessment.facility_name}</bdi></dd><dt>{t('facility.publicId')}</dt><dd><bdi>{assessment.facility_public_id||'—'}</bdi></dd><dt>{t('assessment.facilityType')}</dt><dd>{facilityTypeKeys[assessment.facility_type]?t(`facility.${facilityTypeKeys[assessment.facility_type]}`):assessment.facility_type||'—'}</dd><dt>{t('assessment.location')}</dt><dd><bdi>{assessment.location||'—'}</bdi></dd><dt>{t('assessment.date')}</dt><dd>{displayDate(assessment.assessment_date,i18n.language)}</dd></dl></aside></section>:<section>
+      {results.some(result=>result.type==='demo')&&<div className="demo-banner"><AlertTriangle size={17}/>{i18n.language==='ar'?'هذه نتائج توضيحيّة لمنشأة تجريبيّة وليست نتائج حقيقيّة.':'These illustrative results belong to a demo facility and are not real findings.'}</div>}
+      <div className="results-grid"><section className="card readiness-card"><p>{t('results.readiness')}</p><strong>{assessment.readiness_score??'—'}</strong><span>{t('results.notCalculated')}</span></section><section className="card chart-card"><h2>{t('results.distribution')}</h2>{criterionResults.length?<div className="text-status-summary"><p><span className="status meets">{t('common.meets')}: {statusCount('meets')}</span></p><p><span className="status notMeet">{t('common.notMeet')}: {statusCount('does_not_meet')}</span></p><p><span className="status verify">{t('common.verify')}: {statusCount('requires_verification')}</span></p></div>:<p>{t('results.noFindings')}</p>}</section></div>
+      {criterionResults.length>0?<section className="card criteria"><h2>{t('results.criteria')}</h2>{criterionResults.map((item,index)=><article className="criterion-result" key={`${item.identifier}-${index}`}><div className={`criterion-status ${criterionStatusClass(item.status)}`}>{item.status==='meets'?<CheckCircle2 size={19}/>:item.status==='does_not_meet'?<AlertTriangle size={19}/>:<CircleHelp size={19}/>}</div><div className="criterion-result-content"><div className="criterion-result-heading"><b>{item.identifier||t('standards.pending')}</b><CriterionStatus status={item.status}/></div>{item.measured_value!==null&&item.measured_value!==undefined&&<p><strong>{t('results.measuredValue')}:</strong> {item.measured_value} {item.measurement_unit||''} <span>({sourceLabel(item.measurement_source||'unknown')})</span></p>}{item.applicable_requirement&&<p><strong>{t('results.requirement')}:</strong> {item.applicable_requirement}{item.standard_source&&<small> · {item.standard_source}</small>}</p>}<p><strong>{t('results.explanation')}:</strong> {item.explanation}</p>{Array.isArray(item.evidence)&&item.evidence.length>0&&<p><strong>{t('results.evidence')}:</strong> {item.evidence.join(' · ')}</p>}{Array.isArray(item.evidence_required)&&item.evidence_required.length>0&&<p><strong>{t('results.evidenceRequired')}:</strong> {item.evidence_required.join(' · ')}</p>}{item.recommendation&&<p className="criterion-recommendation"><strong>{t('results.recommendation')}:</strong> {item.recommendation}</p>}</div></article>)}</section>:<section className="card empty-result"><div className="empty-art"><ClipboardCheck size={26}/></div><strong>{t('results.noFindings')}</strong></section>}
+      {estimatedMeasurements.length>0&&<section className="card criteria"><h2>{t('results.estimatedMeasurements')}</h2>{estimatedMeasurements.map((measurement,index)=><div className="criterion" key={`${measurement.measurement_name}-${index}`}><div className="criterion-status verify"><Ruler size={18}/></div><div><b>{measurement.measurement_name}</b><strong>{measurement.value===null?'—':`${measurement.value} ${measurement.unit||''}`}</strong><small>{sourceLabel(measurement.source||'model_estimated')}{measurement.method?` · ${measurement.method}`:''}{measurement.uncertainty!==null&&measurement.uncertainty!==undefined?` · ±${measurement.uncertainty} ${measurement.unit||''}`:''}</small></div>{measurement.reference_required&&<span className="status verify">{t('common.verify')}</span>}</div>)}</section>}
+      {measurements.length>0&&<section className="card criteria"><h2>{i18n.language==='ar'?'القياسات المسجّلة':'Recorded Measurements'}</h2>{measurements.map(record=><div className="criterion" key={record.id}><div className="criterion-status verify"><CircleHelp size={18}/></div><div><b>{record.name}</b><strong>{record.value===null?'—':`${record.value} ${record.unit||''}`}</strong><small>{t('results.measurementSource')}: {sourceLabel(record.source)}</small></div><span className="status verify">{record.verification_status==='verified'?sourceLabel('verified'):t('common.verify')}</span></div>)}</section>}
+    </section>}
+  </>
+}
+
+function CriterionStatus({status}:{status:string}){const {t}=useTranslation();const cls=status==='meets'?'meets':status==='does_not_meet'?'notMeet':'verify';const key=status==='meets'?'meets':status==='does_not_meet'?'notMeet':'verify';return <span className={`status ${cls}`}>{t(`common.${key}`)}</span>}
+
+function ReportsPage(){
+  const {t,i18n}=useTranslation();const [items,setItems]=useState<ReportAssessment[]>([]);const [query,setQuery]=useState('');const [downloadError,setDownloadError]=useState('')
+  const refresh=async()=>{
+    const [assessments,reports]=await Promise.all([api('/assessments'),api('/reports')])
+    const generated=new Map<number,ReportAssessment>(reports.map((report:ReportAssessment)=>[report.id,report]))
+    setItems(assessments.map((assessment:Assessment)=>({...assessment,...generated.get(assessment.id)})))
+  }
+  useEffect(()=>{refresh().catch(()=>setDownloadError(t('common.loadError')))},[t])
+  const download=async(a:ReportAssessment)=>{
+    setDownloadError('')
+    try{
+      await printDemoReport(a,i18n.language)
+      await refresh()
+    }catch(error){setDownloadError(error instanceof Error?error.message:t('reports.downloadError'))}
+  }
+  const filtered=items.filter(a=>assessmentName(a,t).toLowerCase().includes(query.toLowerCase())||a.facility_name.toLowerCase().includes(query.toLowerCase())||a.categories.some(c=>t(`categories.${c}`).toLowerCase().includes(query.toLowerCase())))
+  return <><PageHead title={t('reports.title')} subtitle={t('reports.subtitle')}/>{downloadError&&<div className="form-error" role="alert">{downloadError}</div>}<section className="card table-card"><div className="table-tools"><div className="search-box"><Search size={18}/><input aria-label={t('common.search')} placeholder={t('common.search')} value={query} onChange={e=>setQuery(e.target.value)}/></div><button className="secondary" onClick={()=>window.print()}><Printer size={17}/>{i18n.language==='ar'?'طباعة قائمة التقارير':'Print Reports List'}</button></div><div className="table-wrap"><table><thead><tr><th>{t('assessment.name')}</th><th>{t('common.facility')}</th><th>{t('common.category')}</th><th>{t('common.date')}</th><th>{t('reports.reference')}</th><th>{t('reports.type')}</th><th>{t('common.status')}</th><th>{t('common.actions')}</th></tr></thead><tbody>{filtered.map(a=><tr key={a.id}><td><bdi>{assessmentName(a,t)}</bdi>{a.assessment_name&&<small className="assessment-reference">{t('dashboard.assessmentLabel',{id:a.id})}</small>}</td><td><bdi>{a.facility_name}</bdi></td><td>{a.categories.map(c=>t(`categories.${c}`)).join('، ')}</td><td>{displayDate(a.assessment_date,i18n.language)}</td><td><bdi>{a.reference||t('reports.notGenerated')}</bdi></td><td>{t(`reports.types.${a.status==='completed'?'completed':a.status==='verification'?'verification':a.status==='failed'?'failed':'draft'}`)}</td><td><Status status={a.status}/></td><td><button className="secondary report-download" onClick={()=>download(a)} aria-label={`${a.reference?t('common.download'):t('reports.generate')} — ${assessmentName(a,t)}`}><Download size={16}/>{a.reference?t('common.download'):t('reports.generate')}</button></td></tr>)}</tbody></table></div>{filtered.length===0&&<div className="empty"><FileText size={30}/><b>{t('reports.empty')}</b></div>}</section></>
+}
+
+function StandardsPage(){
+  const {t,i18n}=useTranslation();const [rows,setRows]=useState<any[]>([]);const [error,setError]=useState('')
+  useEffect(()=>{api('/standards').then(setRows).catch(()=>setError(t('common.loadError')))},[t])
+  const groups=categoryKeys.map(key=>({key,rows:rows.filter(r=>r.category===key)}))
+  const icons=[LayoutGrid,AccessibilityIcon,ShieldCheck,Building2,Home]
+  return <><PageHead title={t('standards.title')} subtitle={t('standards.subtitle')}/>{error?<div className="form-error" role="alert">{error}</div>:<><p className="standards-notice">{i18n.language==='ar'?'المعايير غير المتاحة قيد التوثيق والتحقّق.':'Unavailable criteria are pending documentation and verification.'}</p><div className="standards-grid">{groups.map((group,index)=>{const Icon=icons[index];return <section className="card standards-card" key={group.key}><div className="standards-head"><div className="facility-mark"><Icon size={22}/></div><h2>{t(`categories.${group.key}`)}</h2></div>{group.rows.length?group.rows.map(r=><dl key={r.id}><dt>{t('standards.identifier')}</dt><dd>{r.identifier}</dd><dt>{t('standards.evidence')}</dt><dd>{r.evidence_required||t('standards.pending')}</dd><dt>{t('standards.source')}</dt><dd>{r.source_reference||t('standards.pending')}</dd><dt>{t('standards.method')}</dt><dd>{r.evaluation_method||t('common.verify')}</dd></dl>):<p className="standards-empty">{t('standards.pending')}</p>}</section>})}</div></>}</>
+}
+
+function AboutPage(){
+  const {t}=useTranslation()
+  return <><PageHead title={t('about.title')}/><section className="about-hero card"><Logo/><div><p className="eyebrow">MUHAYYA</p><h2>{t('tagline')}</h2></div></section><div className="about-grid"><AboutCard icon={ShieldCheck} title={t('about.purpose')} text={t('about.purposeText')}/><AboutCard icon={BarChart3} title={t('about.ai')} text={t('about.aiText')}/><AboutCard icon={LayoutGrid} title={t('about.workflow')} text={<ol>{workflowSteps(t).map(label=><li key={label}>{label}</li>)}</ol>}/><AboutCard icon={AlertTriangle} title={t('about.limitations')} text={t('about.limitationsText')}/></div></>
+}
+function AboutCard({icon:Icon,title,text}:{icon:typeof ShieldCheck,title:string,text:ReactNode}){return <section className="card about-card"><div className="about-card-header"><div className="metric-icon"><Icon size={23} strokeWidth={2}/></div><h2>{title}</h2></div>{typeof text==='string'?<p>{text}</p>:text}</section>}
+
+const makkahNeighborhoods=[
+  ['aziziyah','العزيزية','Al Aziziyah'],['awali','العوالي','Al Awali'],['sharai','الشرائع','Al Shara’i'],
+  ['naseem','النسيم','Al Naseem'],['shawqiyah','الشوقية','Al Shawqiyah'],['rusayfah','الرصيفة','Al Rusayfah'],
+  ['zahir','الزاهر','Al Zaher'],['nuzhah','النزهة','Al Nuzhah'],['kakiyyah','الكعكية','Al Kakiyyah'],
+  ['batha_quraysh','بطحاء قريش','Batha Quraysh'],['hamra_umm_jud','الحمراء وأم الجود','Al Hamra and Umm Al Jud'],
+] as const
+
+function FacilityForm({initial,onSaved,mode}:{initial?:Facility|null,onSaved:(f:Facility)=>void,mode:'onboarding'|'settings'}){
+  const {t,i18n}=useTranslation()
+  const [step,setStep]=useState(mode==='onboarding'?1:0)
+  const [name]=useState(initial?.name||'')
+  const [nameAr,setNameAr]=useState(initial?.name_ar||initial?.name||'')
+  const [nameEn,setNameEn]=useState(initial?.name_en||'')
+  const [type,setType]=useState(initial?.facility_type||'')
+  const [customType,setCustomType]=useState(initial?.custom_facility_type||'')
+  const [sector,setSector]=useState(initial?.sector||'')
+  const [identType,setIdentType]=useState(initial?.identification_type||'')
+  const [identValue,setIdentValue]=useState(initial?.identification_value||'')
+  const [customIdentType,setCustomIdentType]=useState(initial?.custom_identification_type||'')
+  const [role,setRole]=useState(initial?.institutional_role||'')
+  const [customRole,setCustomRole]=useState(initial?.custom_institutional_role||'')
+  const [description]=useState(initial?.description||'')
+  const [location]=useState(initial?.location||'')
+  const [neighborhood,setNeighborhood]=useState(initial?.neighborhood_id||'')
+  const [latitude,setLatitude]=useState(initial?.latitude?.toString()||'')
+  const [longitude,setLongitude]=useState(initial?.longitude?.toString()||'')
+  const [nationalAddress,setNationalAddress]=useState<Record<string,string>>(initial?.national_address||{})
+  const [error,setError]=useState('')
+  const lat=Number(latitude),lng=Number(longitude)
+  const coordinatesValid=latitude!==''&&longitude!==''&&Number.isFinite(lat)&&Number.isFinite(lng)&&lat>=-90&&lat<=90&&lng>=-180&&lng<=180
+  const save=async()=>{
+    setError('')
+    if((!nameAr.trim()&&!nameEn.trim())||!type||!sector||!role){setError(i18n.language==='ar'?'يرجى استكمال اسم المنشأة ونوعها وقطاعها وصفتك المؤسسية':'Please complete the facility name, type, sector, and institutional role');return}
+    if(type==='Other'&&!(customType.trim())){setError(i18n.language==='ar'?'يرجى تحديد نوع المنشأة':'Please specify the facility type');return}
+    if(role==='Other'&&!(customRole.trim())){setError(i18n.language==='ar'?'يرجى تحديد الصفة المؤسسية':'Please specify your institutional role');return}
+    if(identType==='Other'&&!(customIdentType.trim())){setError(i18n.language==='ar'?'يرجى تحديد نوع الرقم التعريفي':'Please specify the identification type');return}
+    if(identType&&identType!=='Not Available'&&identType!=='Other'&&!identValue.trim()){setError(i18n.language==='ar'?'يرجى إدخال الرقم التعريفي أو اختيار عدم التوفر':'Enter the identification number or select Not Available');return}
+    if(latitude!==''||longitude!==''){
+      if(!coordinatesValid){setError(i18n.language==='ar'?'الإحداثيات المدخلة غير صالحة':'The entered coordinates are invalid');return}
+    }
+    try{
+      const saved=await api('/facilities/me',{method:'PUT',body:JSON.stringify({
+        name:nameAr.trim()||name.trim(),name_ar:nameAr.trim()||null,name_en:nameEn.trim()||null,
+        facility_type:type,custom_facility_type:type==='Other'?customType.trim():null,
+        sector,identification_type:identType||null,identification_value:identType==='Not Available'?null:identValue.trim()||null,
+        custom_identification_type:identType==='Other'?customIdentType.trim():null,
+        institutional_role:role,custom_institutional_role:role==='Other'?customRole.trim():null,
+        location,description,region_code:'MAKKAH_REGION',city_code:'MAKKAH',registration_status:'complete',
+        neighborhood_id:neighborhood||null,latitude:coordinatesValid?lat:null,longitude:coordinatesValid?lng:null,national_address:nationalAddress,
+      })})
+      onSaved(saved)
+    }catch(e){setError(e instanceof Error?e.message:'Unable to save facility')}
+  }
+  const setAddress=(key:string,value:string)=>setNationalAddress(v=>({...v,[key]:value}))
+  const typeLabels:Record<string,string>={Educational:i18n.language==='ar'?'منشأة تعليمية':'Educational Facility',Healthcare:i18n.language==='ar'?'منشأة صحية':'Healthcare Facility',Government:i18n.language==='ar'?'منشأة حكومية':'Government Facility',Commercial:i18n.language==='ar'?'منشأة تجارية':'Commercial Facility',Hospitality:i18n.language==='ar'?'منشأة ضيافة':'Hospitality Facility',Recreational:i18n.language==='ar'?'منشأة ترفيهية':'Recreational Facility',Sports:i18n.language==='ar'?'منشأة رياضية':'Sports Facility',Cultural:i18n.language==='ar'?'منشأة ثقافية':'Cultural Facility',Religious:i18n.language==='ar'?'منشأة دينية':'Religious Facility',Other:i18n.language==='ar'?'أخرى':'Other'}
+  const sectors=[['Government',i18n.language==='ar'?'حكومي':'Government'],['Private',i18n.language==='ar'?'خاص':'Private'],['NonProfit',i18n.language==='ar'?'غير ربحي':'Non-Profit']] as const
+  const roles=[['Owner',i18n.language==='ar'?'مالك المنشأة':'Facility Owner'],['Manager',i18n.language==='ar'?'مدير المنشأة':'Facility Manager'],['Operations',i18n.language==='ar'?'مسؤول التشغيل والصيانة':'Operations and Maintenance Officer'],['Accessibility',i18n.language==='ar'?'مسؤول إمكانية الوصول':'Accessibility Officer'],['Quality',i18n.language==='ar'?'مسؤول الجودة':'Quality Officer'],['Representative',i18n.language==='ar'?'ممثل المنشأة':'Facility Representative'],['Other',i18n.language==='ar'?'أخرى':'Other']] as const
+  const identificationTypes=[['Unified National Establishment Number',i18n.language==='ar'?'الرقم الوطني الموحد للمنشأة':'Saudi Unified National Establishment Number'],['Commercial Registration Number',i18n.language==='ar'?'رقم السجل التجاري':'Commercial Registration Number'],['Facility License Number',i18n.language==='ar'?'رقم الترخيص':'Facility License Number'],['Other',i18n.language==='ar'?'رقم تعريفي آخر':'Other Institutional Identification Number'],['Not Available',i18n.language==='ar'?'لا يتوفر رقم':'Not Available']] as const
+  const maskIdentification=(value:string)=>value.length<=4?value:`${'•'.repeat(Math.max(0,value.length-4))}${value.slice(-4)}`
+  return <div className="facility-workspace"><aside className="facility-progress"><Logo/><p className="eyebrow">MUHAYYA</p>{mode==='onboarding'?<h1>{i18n.language==='ar'?'لنبدأ بالتعرف على منشأتك':'Let’s Get to Know Your Facility'}</h1>:<h2><bdi>{initial?.name}</bdi></h2>}<p>{t('facility.scope')}</p>{initial?.public_id&&<div className="scope-badge"><ShieldCheck size={16}/><span><bdi>{initial.public_id}</bdi></span></div>}</aside>
+    <main className="facility-form"><div className="facility-form-head"><p className="eyebrow">{mode==='onboarding'?(i18n.language==='ar'?'معلومات المنشأة':'Facility Information'):'Facility / المنشأة'}</p><h2>{mode==='onboarding'?t('facility.title'):t('facility.settings')}</h2></div>
+      {mode==='onboarding'&&<div className="onboarding-progress" aria-label={i18n.language==='ar'?'خطوات التهيئة':'Onboarding progress'}><span className="active">1</span><span>2</span><span>3</span></div>}
+      {step!==2&&<><section className="facility-section"><h3>{i18n.language==='ar'?'بيانات المنشأة':'Facility details'}</h3><div className="form-grid spacious">
+        <label>{i18n.language==='ar'?'اسم المنشأة بالعربية':'Facility name in Arabic'}<input value={nameAr} onChange={e=>setNameAr(e.target.value)} required autoComplete="organization"/></label>
+        <label>{i18n.language==='ar'?'اسم المنشأة بالإنجليزية':'Facility name in English'}<input value={nameEn} onChange={e=>setNameEn(e.target.value)} autoComplete="organization"/></label>
+        <label>{t('facility.type')}<select value={type} onChange={e=>setType(e.target.value)} required><option value="">—</option>{['Educational','Healthcare','Government','Commercial','Hospitality','Recreational','Sports','Cultural','Religious','Other'].map(v=><option key={v} value={v}>{typeLabels[v]}</option>)}</select></label>
+        {type==='Other'&&<label>{i18n.language==='ar'?'حدد نوع المنشأة':'Specify facility type'}<input value={customType} onChange={e=>setCustomType(e.target.value)} required/></label>}
+        <label>{i18n.language==='ar'?'القطاع':'Facility sector'}<select value={sector} onChange={e=>setSector(e.target.value)} required><option value="">—</option>{sectors.map(([v,label])=><option key={v} value={v}>{label}</option>)}</select></label>
+        <label>{i18n.language==='ar'?'صفتك في المنشأة':'Your role within the facility'}<select value={role} onChange={e=>setRole(e.target.value)} required><option value="">—</option>{roles.map(([v,label])=><option key={v} value={v}>{label}</option>)}</select></label>
+        {role==='Other'&&<label>{i18n.language==='ar'?'حدد الصفة المؤسسية':'Specify institutional role'}<input value={customRole} onChange={e=>setCustomRole(e.target.value)} required/></label>}
+      </div></section>
+      <section className="facility-section"><h3>{t('facility.location')}</h3><div className="location-fields"><label>{t('facility.region')}<input value={i18n.language==='ar'?'منطقة مكة المكرمة':'Makkah Region'} disabled/></label><label>{t('facility.city')}<input value={i18n.language==='ar'?'مكة المكرمة':'Makkah'} disabled/></label><label className="span-2">{t('facility.neighborhood')}<input list="makkah-neighborhoods" value={neighborhood} onChange={e=>setNeighborhood(e.target.value)} placeholder={i18n.language==='ar'?'ابحث عن حي...':'Search a neighborhood...'}/><datalist id="makkah-neighborhoods">{makkahNeighborhoods.map(n=><option key={n[0]} value={n[0]}>{i18n.language==='ar'?n[1]:n[2]}</option>)}</datalist></label></div></section>
+      <section className="facility-section"><h3>{t('facility.nationalAddress')}</h3><div className="form-grid"><label>{t('facility.building')}<input value={nationalAddress.building||''} onChange={e=>setAddress('building',e.target.value)}/></label><label>{t('facility.street')}<input value={nationalAddress.street||''} onChange={e=>setAddress('street',e.target.value)}/></label><label>{t('facility.postal')}<input inputMode="numeric" value={nationalAddress.postal||''} onChange={e=>setAddress('postal',e.target.value)}/></label><label>{t('facility.additional')}<input inputMode="numeric" value={nationalAddress.additional||''} onChange={e=>setAddress('additional',e.target.value)}/></label><label className="span-2">{t('facility.shortAddress')}<input value={nationalAddress.short_address||''} onChange={e=>setAddress('short_address',e.target.value)}/></label></div></section>
+      <section className="facility-section"><h3>{i18n.language==='ar'?'الرقم التعريفي الرسمي للمنشأة':'Official Facility Identification'}</h3><div className="form-grid spacious"><label>{i18n.language==='ar'?'نوع الرقم التعريفي':'Identification type'}<select value={identType} onChange={e=>{setIdentType(e.target.value);if(e.target.value==='Not Available')setIdentValue('')}}><option value="">—</option>{identificationTypes.map(([v,label])=><option key={v} value={v}>{label}</option>)}</select></label>{identType==='Other'&&<label>{i18n.language==='ar'?'حدد نوع الرقم':'Specify identification type'}<input value={customIdentType} onChange={e=>setCustomIdentType(e.target.value)}/></label>}{identType&&identType!=='Not Available'&&<label>{i18n.language==='ar'?'رقم التعريف':'Identification number'}<input value={identValue} onChange={e=>setIdentValue(e.target.value)} inputMode="text" autoComplete="off"/></label>}<p className="span-2 helper-text">{t('facility.identificationOptional')}</p></div></section>
+      <section className="facility-section"><h3>{t('facility.precise')}</h3><div className="coordinate-layout"><div className="coordinate-fields"><label>{t('facility.latitude')}<input type="number" step="any" value={latitude} onChange={e=>setLatitude(e.target.value)} placeholder="21.3891"/></label><label>{t('facility.longitude')}<input type="number" step="any" value={longitude} onChange={e=>setLongitude(e.target.value)} placeholder="39.8579"/></label></div><div className="map-preview"><div className="map-preview-label"><ImageIcon size={16}/><span>{t('facility.mapPreview')}</span></div>{false&&coordinatesValid?<iframe title="Makkah location preview" src={`https://www.openstreetmap.org/export/embed.html?bbox=${lng-0.01}%2C${lat-0.01}%2C${lng+0.01}%2C${lat+0.01}&layer=mapnik&marker=${lat}%2C${lng}`}/>:<div className="map-placeholder"><Building2 size={30}/><span>{t('facility.mapNote')}</span></div>}</div></div></section>
+      </>} 
+      {step===2&&<section className="facility-section review-section"><h3>{i18n.language==='ar'?'راجع بيانات منشأتك':'Review Your Facility Information'}</h3><dl className="facility-review"><dt>{i18n.language==='ar'?'اسم المنشأة':'Facility name'}</dt><dd>{nameAr||name}</dd><dt>{i18n.language==='ar'?'الاسم بالإنجليزية':'English name'}</dt><dd>{nameEn||'—'}</dd><dt>{i18n.language==='ar'?'النوع':'Facility type'}</dt><dd>{type==='Other'?customType:typeLabels[type]||'—'}</dd><dt>{i18n.language==='ar'?'القطاع':'Sector'}</dt><dd>{sector==='Government'?sectors[0][1]:sector==='Private'?sectors[1][1]:sector==='NonProfit'?sectors[2][1]:'—'}</dd><dt>{i18n.language==='ar'?'الرقم التعريفي':'Identification'}</dt><dd>{identType==='Not Available'?(i18n.language==='ar'?'لا يتوفر رقم':'Not Available'):identType?`${identType==='Other'?customIdentType:identificationTypes.find(v=>v[0]===identType)?.[1]} — ${maskIdentification(identValue)}`:'—'}</dd><dt>{i18n.language==='ar'?'الصفة المؤسسية':'Institutional role'}</dt><dd>{role==='Other'?customRole:roles.find(v=>v[0]===role)?.[1]||'—'}</dd><dt>{i18n.language==='ar'?'الموقع':'Location'}</dt><dd>{i18n.language==='ar'?'مكة المكرمة':'Makkah'}, {makkahNeighborhoods.find(v=>v[0]===neighborhood)?.[i18n.language==='ar'?1:2]||location||'—'}</dd></dl></section>}
+      {error&&<div className="form-error" role="alert">{error}</div>}<div className="facility-actions"><span>{initial?.public_id?`${i18n.language==='ar'?'الرقم التعريفي في مُهَيَّأ':'MUHAYYA Facility ID'}: ${initial.public_id}`:i18n.language==='ar'?'سيتم إنشاء الرقم التعريفي في مُهَيَّأ عند اكتمال التسجيل':'A MUHAYYA Facility ID will be generated when registration is completed.'}</span>{mode==='onboarding'&&step===1?<button className="primary" type="button" onClick={()=>setStep(2)}><ChevronRight size={17}/>{i18n.language==='ar'?'مراجعة البيانات':'Review details'}</button>:mode==='onboarding'&&step===2?<><button className="secondary" type="button" onClick={()=>setStep(1)}>{i18n.language==='ar'?'رجوع':'Back'}</button><button className="primary" type="button" onClick={save}><Check size={17}/>{i18n.language==='ar'?'تأكيد التسجيل':'Complete registration'}</button></>:<button className="primary" type="button" onClick={save}><Check size={17}/>{t('facility.save')}</button>}</div>
+    </main>
+  </div>
+}
+
+function FacilityOnboarding({onComplete,switchLang}:{onComplete:(f:Facility)=>void,switchLang:()=>void}){
+  const {i18n}=useTranslation()
+  return <div className="facility-page"><div className="facility-utility-controls"><AccessibilityTrigger/><button className="lang-btn facility-language" onClick={switchLang}><Languages size={18}/>{i18n.language==='ar'?'English':'العربية'}</button></div><FacilityForm mode="onboarding" onSaved={onComplete}/></div>
+}
+
+function FacilitySettings({facility,onFacility}:{facility:Facility,onFacility:(f:Facility)=>void}){
+  const {t}=useTranslation();const navigate=useNavigate();const location=useLocation()
+  const returnPath=typeof location.state?.assessmentReturn==='string'&&location.state.assessmentReturn.startsWith('/new')?location.state.assessmentReturn:null
+  const back=()=>{if(returnPath)navigate(returnPath,{state:{restoreAssessment:true}})}
+  return <><PageHead title={t('facility.settings')}/>{returnPath&&<button type="button" className="secondary facility-return" onClick={back}>{t('common.back')}</button>}<FacilityForm initial={facility} mode="settings" onSaved={saved=>{onFacility(saved);back()}}/></>
+}
+
+function ProfilePage({user,onUser}:{user:User,onUser:(u:User)=>void}){
+  const {t,i18n}=useTranslation();const [name,setName]=useState(user.name);const [email,setEmail]=useState(user.email);const [organization,setOrganization]=useState(user.organization||'');const [language,setLanguage]=useState(i18n.language);const [notifications,setNotifications]=useState(user.notifications_enabled);const [password,setPassword]=useState({current:'',next:'',confirm:''});const [message,setMessage]=useState('')
+  const privacyActions=[
+    {request:'copy',label:'requestCopy',Icon:Download},
+    {request:'correction',label:'requestCorrection',Icon:Pencil},
+    {request:'destruction',label:'requestDestruction',Icon:X},
+    {request:'withdraw_consent',label:'withdrawConsent',Icon:RefreshCw},
+    {request:'contact',label:'contact',Icon:CircleHelp},
+  ] as const
+  useEffect(()=>{setName(user.name);setEmail(user.email);setOrganization(user.organization||'')},[user])
+  const save=async()=>{setMessage('');try{const u=await api('/auth/me',{method:'PATCH',body:JSON.stringify({name,email,organization,preferred_language:language,notifications_enabled:notifications})});onUser(u);i18n.changeLanguage(language);localStorage.setItem('muhayya-language',language);setMessage(i18n.language==='ar'?'تم حفظ التغييرات':'Changes saved')}catch(e){setMessage(e instanceof Error?e.message:'Unable to save')}}
+  const changePassword=async()=>{if(password.next!==password.confirm){setMessage(i18n.language==='ar'?'كلمتا المرور غير متطابقتين':'Passwords do not match');return}try{await api('/auth/change-password',{method:'POST',body:JSON.stringify({current_password:password.current,new_password:password.next})});setPassword({current:'',next:'',confirm:''});setMessage(i18n.language==='ar'?'تم تغيير كلمة المرور':'Password changed')}catch(e){setMessage(e instanceof Error?e.message:'Unable to change password')}}
+  const initials=name.trim().split(/\s+/).slice(0,2).map(p=>p[0]).join('').toUpperCase()
+  return <><PageHead title={t('profilePage.title')}/><div className="profile-grid"><section className="card profile-summary"><div className="profile-avatar">{initials||'U'}</div><h2><bdi>{name}</bdi></h2><p><bdi>{email}</bdi></p><small>{t('profilePage.created')}: {displayDate(user.created_at,i18n.language)}</small></section><section className="card profile-form">
+    <section className="profile-section"><h2>{t('profilePage.account')}</h2><div className="form-grid"><label>{t('auth.name')}<input value={name} onChange={e=>setName(e.target.value)}/></label><label>{t('auth.email')}<input type="email" dir="ltr" value={email} onChange={e=>setEmail(e.target.value)}/></label><label className="span-2">{t('auth.organization')}<input value={organization} onChange={e=>setOrganization(e.target.value)}/></label></div></section>
+    <section className="profile-section"><h2>{t('profilePage.preferences')}</h2><div className="form-grid"><label>{t('common.language')}<select value={language} onChange={e=>setLanguage(e.target.value)}><option value="ar">العربية</option><option value="en">English</option></select></label><label>{t('profilePage.notifications')}<button type="button" role="switch" aria-checked={notifications} className={`toggle ${notifications?'on':''}`} onClick={()=>setNotifications(!notifications)}><i/></button></label></div><div className="profile-actions"><button className="primary" onClick={save}>{t('profilePage.saveChanges')}</button></div></section>
+    <section className="profile-section"><h2>{t('profilePage.changePassword')}</h2><div className="form-grid"><label>{t('profilePage.oldPassword')}<input type="password" value={password.current} onChange={e=>setPassword({...password,current:e.target.value})}/></label><label>{t('profilePage.newPassword')}<input type="password" value={password.next} onChange={e=>setPassword({...password,next:e.target.value})}/></label><label className="span-2">{t('auth.confirm')}<input type="password" value={password.confirm} onChange={e=>setPassword({...password,confirm:e.target.value})}/></label></div><div className="profile-actions"><button className="secondary" onClick={changePassword}>{t('profilePage.changePassword')}</button></div></section>
+    <section className="profile-section" aria-labelledby="privacy-management-heading">
+      <h2 id="privacy-management-heading">{t('privacyManagement.title')}</h2>
+      <p className="privacy-management-description">{t('privacyManagement.description')}</p>
+      <div className="privacy-action-grid">{privacyActions.map(({request,label,Icon})=><Link className="secondary privacy-action" key={request} to={`/contact?category=privacy&request=${request}`}>
+        <Icon size={17} aria-hidden="true"/><span>{t(`privacyManagement.${label}`)}</span>
+      </Link>)}<Link className="secondary privacy-action" to="/privacy"><ShieldCheck size={17} aria-hidden="true"/><span>{t('privacyManagement.policy')}</span></Link></div>
+    </section>
+    {message&&<div className="profile-message" role="status">{message}</div>}</section></div></>
+}
+
+export default App

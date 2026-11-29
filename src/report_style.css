@@ -1,0 +1,74 @@
+:root {
+  --forest: #244638;
+  --primary: #426B58;
+  --sage: #8FA58D;
+  --ivory: #FAF9F6;
+  --beige: #F4F0E8;
+  --gold: #B7A078;
+  --text: #273A30;
+  --line: #D7DED6;
+}
+
+@page {
+  size: A4 portrait;
+  margin: 16mm 18mm 22mm;
+  @top-left-corner { content: ""; border-top: .5pt solid #B7A078; border-left: .5pt solid #B7A078; margin: 6mm 0 0 7mm; }
+  @top-right-corner { content: ""; border-top: .5pt solid #B7A078; border-right: .5pt solid #B7A078; margin: 6mm 7mm 0 0; }
+  @bottom-left-corner { content: ""; border-bottom: .5pt solid #B7A078; border-left: .5pt solid #B7A078; margin: 0 0 6mm 7mm; }
+  @bottom-right-corner { content: ""; border-bottom: .5pt solid #B7A078; border-right: .5pt solid #B7A078; margin: 0 7mm 6mm 0; }
+}
+
+* { box-sizing: border-box; }
+html { color: var(--text); font-family: "DM Sans", "IBM Plex Sans Arabic", sans-serif; font-size: 10.5pt; }
+html[lang="ar"] { font-family: "IBM Plex Sans Arabic", "DM Sans", sans-serif; }
+body { margin: 0; line-height: 1.55; }
+html[lang="ar"] body { line-height: 1.8; }
+.masthead { display: flex; align-items: center; gap: 5mm; margin-bottom: 5mm; }
+.logo { width: 21mm; height: 21mm; object-fit: contain; flex: none; }
+.classification { color: var(--primary); font-size: 9pt; font-weight: 600; letter-spacing: .04em; }
+.brand { color: var(--forest); font-size: 10pt; font-weight: 700; }
+h1, h2 { color: var(--forest); margin: 0; }
+h1, h2, .notice-title { font-family: "DM Sans", "IBM Plex Sans Arabic", sans-serif; font-weight: 700; }
+html[lang="ar"] h1, html[lang="ar"] h2, html[lang="ar"] .notice-title { font-family: "Thmanyah", "IBM Plex Sans Arabic", sans-serif; font-weight: 900; }
+h1 { font-size: 25pt; line-height: 1.25; max-width: 165mm; margin: 0 0 4mm; }
+html[lang="ar"] h1 { line-height: 1.55; }
+.report-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 2mm 6mm; font-size: 9pt; color: var(--text); }
+.meta-label { font-weight: 600; color: var(--forest); }
+.status { display: inline-block; padding: 1mm 2.5mm; background: var(--beige); color: var(--forest); font-weight: 600; border-inline-start: 2pt solid var(--gold); }
+.header-rule { border: 0; border-top: .8pt solid var(--gold); margin: 5mm 0 4mm; }
+section { margin-top: 5mm; }
+h2 { font-size: 15pt; line-height: 1.5; margin-bottom: 2mm; break-after: avoid; }
+html[lang="ar"] h2 { line-height: 1.8; }
+p { margin: 0; }
+.small { font-size: 9.5pt; color: #43574B; }
+.empty { color: #43574B; font-size: 10pt; }
+.info-table, .data-table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+.info-table th, .info-table td, .data-table th, .data-table td {
+  border-bottom: .45pt solid var(--line);
+  padding: 2mm 2.8mm;
+  text-align: start;
+  vertical-align: top;
+  overflow-wrap: anywhere;
+}
+.info-table th { width: 34%; background: var(--beige); color: var(--forest); font-weight: 600; }
+.data-table thead { display: table-header-group; }
+.data-table th { background: var(--beige); color: var(--forest); font-size: 9pt; font-weight: 600; }
+.data-table td { font-size: 9.5pt; }
+.data-table tr { break-inside: auto; }
+.summary { background: var(--beige); border-inline-start: 2pt solid var(--gold); padding: 3mm 4mm; }
+.summary p + p { margin-top: 1mm; }
+.findings { line-height: 1.55; }
+.findings p + p { margin-top: 1mm; }
+.field-name { font-weight: 600; color: var(--forest); }
+.result { font-weight: 600; }
+.result.meets { color: #315C43; }
+.result.does_not_meet { color: #8A3F3F; }
+.result.requires_verification { color: #705A2E; }
+.photos { display: flex; flex-wrap: wrap; gap: 4mm; }
+.photo { width: calc(50% - 2mm); margin: 0; break-inside: avoid; }
+.photo img { display: block; width: 100%; height: 54mm; object-fit: contain; border: .45pt solid var(--line); background: var(--ivory); }
+.photo figcaption { margin-top: 1mm; font-size: 9pt; overflow-wrap: anywhere; }
+.recommendation { margin-bottom: 3mm; }
+.notice { background: var(--beige); border-inline-start: 2pt solid var(--gold); padding: 3mm 4mm; break-inside: avoid; }
+.notice-title { color: var(--forest); font-size: 12pt; margin-bottom: 1mm; }
+.notice p { font-size: 10pt; }
