@@ -11,8 +11,13 @@
   },
   "dependencies": {
     "@tailwindcss/vite": "^4.3.5",
+    "@techstark/opencv-js": "^5.0.0-release.1",
+    "html2canvas": "^1.4.1",
+    "html2pdf.js": "^0.14.0",
     "i18next": "^27.2.6",
+    "jspdf": "^4.2.1",
     "lucide-react": "^1.78.0",
+    "onnxruntime-web": "^1.31.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "react-i18next": "^18.0.3",

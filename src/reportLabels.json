@@ -1,1 +1,112 @@
-{"FACILITY_LABELS": {"Educational": ["منشأة تعليميّة", "Educational facility"], "Healthcare": ["منشأة صحيّة", "Healthcare facility"], "Government": ["منشأة حكوميّة", "Government facility"], "Commercial": ["منشأة تجاريّة", "Commercial facility"], "Hospitality": ["منشأة ضيافة", "Hospitality facility"], "Recreational": ["منشأة ترفيهيّة", "Recreational facility"], "Sports": ["منشأة رياضيّة", "Sports facility"], "Cultural": ["منشأة ثقافيّة", "Cultural facility"], "Religious": ["منشأة دينيّة", "Religious facility"]}, "CATEGORY_LABELS": {"parking": ["المواقف المخصّصة", "Accessible parking"], "ramps": ["المنحدرات", "Ramps"], "entrances": ["المداخل", "Entrances"], "elevators": ["المصاعد", "Elevators"], "indoor": ["المرافق الداخليّة المختارة", "Selected indoor facilities"]}, "MEASUREMENT_LABELS": {"parking_width": ["عرض مكان الوقوف", "Parking bay width"], "parking_route_width": ["عرض مسار الوصول", "Access route width"], "ramp_width": ["عرض المنحدر", "Ramp width"], "ramp_slope": ["ميل المنحدر", "Ramp slope"], "ramp_run": ["طول الجزء الأفقي", "Ramp run"], "door_clear_width": ["عرض فتحة الباب الصافية", "Door clear opening"], "threshold_height": ["ارتفاع العتبة", "Threshold height"], "elevator_door_width": ["عرض باب المصعد", "Elevator door width"], "elevator_control_height": ["ارتفاع أزرار التحكّم", "Elevator control height"], "corridor_width": ["عرض الممر", "Corridor width"], "counter_height": ["ارتفاع المنضدة", "Counter height"]}}
+{
+  "FACILITY_LABELS": {
+    "Educational": [
+      "منشأة تعليميّة",
+      "Educational facility"
+    ],
+    "Healthcare": [
+      "منشأة صحيّة",
+      "Healthcare facility"
+    ],
+    "Government": [
+      "منشأة حكوميّة",
+      "Government facility"
+    ],
+    "Commercial": [
+      "منشأة تجاريّة",
+      "Commercial facility"
+    ],
+    "Hospitality": [
+      "منشأة ضيافة",
+      "Hospitality facility"
+    ],
+    "Recreational": [
+      "منشأة ترفيهيّة",
+      "Recreational facility"
+    ],
+    "Sports": [
+      "منشأة رياضيّة",
+      "Sports facility"
+    ],
+    "Cultural": [
+      "منشأة ثقافيّة",
+      "Cultural facility"
+    ],
+    "Religious": [
+      "منشأة دينيّة",
+      "Religious facility"
+    ]
+  },
+  "CATEGORY_LABELS": {
+    "parking": [
+      "المواقف المخصّصة",
+      "Accessible parking"
+    ],
+    "ramps": [
+      "المنحدرات",
+      "Ramps"
+    ],
+    "entrances": [
+      "الأبواب",
+      "Doors"
+    ],
+    "elevators": [
+      "المصاعد",
+      "Elevators"
+    ]
+  },
+  "MEASUREMENT_LABELS": {
+    "parking_width": [
+      "عرض مكان الوقوف",
+      "Parking bay width"
+    ],
+    "parking_route_width": [
+      "عرض مسار الوصول",
+      "Access route width"
+    ],
+    "ramp_width": [
+      "العرض الصافي بين الدرابزين",
+      "Clear width between handrails"
+    ],
+    "ramp_slope": [
+      "ميل المنحدر",
+      "Ramp slope"
+    ],
+    "ramp_run": [
+      "الطول الأفقي للمنحدر",
+      "Horizontal run"
+    ],
+    "door_clear_width": [
+      "عرض فتحة الباب الصافية",
+      "Door clear opening"
+    ],
+    "threshold_height": [
+      "ارتفاع العتبة",
+      "Threshold height"
+    ],
+    "elevator_door_width": [
+      "عرض باب المصعد",
+      "Elevator door width"
+    ],
+    "elevator_control_height": [
+      "ارتفاع أزرار التحكّم",
+      "Elevator control height"
+    ],
+    "corridor_width": [
+      "عرض الممر",
+      "Corridor width"
+    ],
+    "counter_height": [
+      "ارتفاع المنضدة",
+      "Counter height"
+    ],
+    "ramp_rise": [
+      "الارتفاع الرأسي للمنحدر",
+      "Vertical rise"
+    ],
+    "ramp_illumination": [
+      "مستوى الإضاءة",
+      "Illumination"
+    ]
+  }
+}

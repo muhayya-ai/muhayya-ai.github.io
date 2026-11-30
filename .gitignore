@@ -22,3 +22,21 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+.export-venv/
+.env
+*.pt
+
+*.before-*
+
+# Local development and backup files
+model-test.html
+test.jsx
+*.backup
+*.bak
+*.zip
+*.tar.gz
+.env.*
+*.db
+*.sqlite*
+__pycache__/

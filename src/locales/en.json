@@ -4,7 +4,7 @@
     "title": "Privacy Policy",
     "subtitle": "Your Privacy Is Part of Your Trust in Us.",
     "introOpening": "At MUHAYYA, we place great importance on our users’ privacy and the protection of their data, and are committed to transparency in how data is collected, processed, and used. This policy explains our data-protection practices and the rights associated with them.",
-    "introLegalBasis": "This policy is guided by the Personal Data Protection Law (PDPL) and its Implementing Regulations, as appropriate to the nature of the project and the scope of its data processing.",
+    "introLegalBasis": "This policy is guided by the Personal Data Protection Law (PDPL) and its Implementing Regulations, as appropriate to the nature of the project and the scope of its data processing.\n\nPrivacy in the demonstration version: Images are processed in the user's browser. Facility information, assessments, results and images are temporarily stored locally without being sent to MUHAYYA servers. Stored data expires 24 hours after the session begins and is deleted when expiration is checked. Users can also clear their data from account settings. This version is intended for demonstration and testing. Users are advised to use non-sensitive data and images.",
     "referencesTitle": "Regulatory References — SDAIA",
     "personalDataLawLink": "Personal Data Protection Law (PDPL)",
     "implementingRegulationsLink": "Implementing Regulations of the PDPL",
@@ -39,28 +39,65 @@
           "Accounts and test assessment records are used for academic testing and demonstration, separately from the real facility-image dataset used to prepare and develop the model."
         ],
         "items": [
-          {"label": "Account data:", "text": "Name, email address, organization associated with the account, and password stored in hashed form."},
-          {"label": "Facility data:", "text": "Facility name, type, sector, location, address, and related identification information."},
-          {"label": "Assessment data:", "text": "Facility images, measurements, notes, assessment dates, findings, recommendations, and related reports."},
-          {"label": "Contact and support data:", "text": "Information a user provides when submitting an inquiry or support request, including messages, attachments, and optional technical information related to the request."},
-          {"label": "Usage preferences:", "text": "Preferred language and accessibility settings saved in the browser."}
+          {
+            "label": "Account data:",
+            "text": "Name, email address, organization associated with the account, and password stored in hashed form."
+          },
+          {
+            "label": "Facility data:",
+            "text": "Facility name, type, sector, location, address, and related identification information."
+          },
+          {
+            "label": "Assessment data:",
+            "text": "Facility images, measurements, notes, assessment dates, findings, recommendations, and related reports."
+          },
+          {
+            "label": "Contact and support data:",
+            "text": "Information a user provides when submitting an inquiry or support request, including messages, attachments, and optional technical information related to the request."
+          },
+          {
+            "label": "Usage preferences:",
+            "text": "Preferred language and accessibility settings saved in the browser."
+          }
         ]
       },
       {
         "title": "4. Purposes of Data Collection and Use",
         "items": [
-          {"text": "Creating and managing accounts."},
-          {"text": "Registering and updating facility information."},
-          {"text": "Conducting accessibility assessments and managing their records."},
-          {"text": "Processing facility images and measurements related to assessments."},
-          {"text": "Presenting findings and recommendations and preparing reports."},
-          {"text": "Following up on improvement opportunities and reassessments."},
-          {"text": "Testing platform functions and improving the user experience."},
-          {"text": "Handling inquiries and contact and support requests."},
-          {"text": "Protecting the platform and data from misuse and unauthorized access."},
-          {"text": "Saving language and accessibility preferences."}
+          {
+            "text": "Creating and managing accounts."
+          },
+          {
+            "text": "Registering and updating facility information."
+          },
+          {
+            "text": "Conducting accessibility assessments and managing their records."
+          },
+          {
+            "text": "Processing facility images and measurements related to assessments."
+          },
+          {
+            "text": "Presenting findings and recommendations and preparing reports."
+          },
+          {
+            "text": "Following up on improvement opportunities and reassessments."
+          },
+          {
+            "text": "Testing platform functions and improving the user experience."
+          },
+          {
+            "text": "Handling inquiries and contact and support requests."
+          },
+          {
+            "text": "Protecting the platform and data from misuse and unauthorized access."
+          },
+          {
+            "text": "Saving language and accessibility preferences."
+          }
         ],
-        "paragraphs": ["Personal Data is not used for marketing or commercial advertising."]
+        "paragraphs": [
+          "Personal Data is not used for marketing or commercial advertising."
+        ]
       },
       {
         "title": "5. Legal Basis for Processing",
@@ -127,14 +164,34 @@
       },
       {
         "title": "10. Data Subject Rights",
-        "paragraphs": ["Under the Personal Data Protection Law and its Implementing Regulations, Data Subjects have the following rights, subject to applicable rules and exceptions:"],
+        "paragraphs": [
+          "Under the Personal Data Protection Law and its Implementing Regulations, Data Subjects have the following rights, subject to applicable rules and exceptions:"
+        ],
         "items": [
-          {"label": "Right to Be Informed:", "text": "To know the legal basis for collecting Personal Data and the purpose of its processing."},
-          {"label": "Right of Access:", "text": "To access the Personal Data held by the entity responsible for processing it."},
-          {"label": "Right to Obtain Personal Data:", "text": "To request a copy of Personal Data in a clear, readable format."},
-          {"label": "Right to Rectification:", "text": "To request correction, completion, or updating of Personal Data."},
-          {"label": "Right to Request Destruction:", "text": "To request destruction of Personal Data when the legal conditions apply."},
-          {"label": "Withdrawal of Consent:", "text": "To withdraw consent to processing when consent is the legal basis relied upon for that processing."}
+          {
+            "label": "Right to Be Informed:",
+            "text": "To know the legal basis for collecting Personal Data and the purpose of its processing."
+          },
+          {
+            "label": "Right of Access:",
+            "text": "To access the Personal Data held by the entity responsible for processing it."
+          },
+          {
+            "label": "Right to Obtain Personal Data:",
+            "text": "To request a copy of Personal Data in a clear, readable format."
+          },
+          {
+            "label": "Right to Rectification:",
+            "text": "To request correction, completion, or updating of Personal Data."
+          },
+          {
+            "label": "Right to Request Destruction:",
+            "text": "To request destruction of Personal Data when the legal conditions apply."
+          },
+          {
+            "label": "Withdrawal of Consent:",
+            "text": "To withdraw consent to processing when consent is the legal basis relied upon for that processing."
+          }
         ],
         "additionalParagraphs": [
           "These rights may be exercised by submitting a request to the MUHAYYA team through the contact channels available on the platform.",
@@ -145,10 +202,18 @@
       },
       {
         "title": "11. Cookies and Browser Storage",
-        "paragraphs": ["MUHAYYA uses browser storage technologies to support platform functions and improve the user experience. This includes:"],
+        "paragraphs": [
+          "MUHAYYA uses browser storage technologies to support platform functions and improve the user experience. This includes:"
+        ],
         "items": [
-          {"label": "Local Storage:", "text": "Used to save language preferences and accessibility settings."},
-          {"label": "Session Storage:", "text": "Used to save the sign-in token, manage the user session, and temporarily preserve assessment workflow state for return navigation."}
+          {
+            "label": "Local Storage:",
+            "text": "Used to save language preferences and accessibility settings."
+          },
+          {
+            "label": "Session Storage:",
+            "text": "Used to save the sign-in token, manage the user session, and temporarily preserve assessment workflow state for return navigation."
+          }
         ],
         "additionalParagraphs": [
           "The platform does not use cookies to store these two types of data.",
@@ -171,22 +236,54 @@
       },
       {
         "title": "14. Regulatory References",
-        "paragraphs": ["The regulatory framework for this policy is based on the following documents:"],
+        "paragraphs": [
+          "The regulatory framework for this policy is based on the following documents:"
+        ],
         "items": [
-          {"label": "Personal Data Protection Law (PDPL)", "text": "Issued by Royal Decree No. (M/19) dated 9/2/1443 AH and amended by Royal Decree No. (M/148) dated 5/9/1444 AH."},
-          {"label": "Implementing Regulations of the PDPL", "text": "Issued by the Saudi Data and Artificial Intelligence Authority (SDAIA)."}
+          {
+            "label": "Personal Data Protection Law (PDPL)",
+            "text": "Issued by Royal Decree No. (M/19) dated 9/2/1443 AH and amended by Royal Decree No. (M/148) dated 5/9/1444 AH."
+          },
+          {
+            "label": "Implementing Regulations of the PDPL",
+            "text": "Issued by the Saudi Data and Artificial Intelligence Authority (SDAIA)."
+          }
         ],
         "regulatorySection": true
       }
     ]
   },
-  "tagline":"Decision support for accessibility assessment",
+  "tagline": "Decision support for accessibility assessment",
   "help": {
     "questionCount_one": "{{count, number}} question",
     "questionCount_other": "{{count, number}} questions"
   },
-  "nav":{"dashboard":"Dashboard","new":"New Assessment","history":"Assessment History","reports":"Reports","standards":"Standards","about":"About MUHAYYA","profile":"Profile","settings":"Settings"},
-  "auth":{"login":"Sign in","signIn":"Sign In","register":"Create account","forgot":"Forgot password?","email":"Email address","password":"Password","confirm":"Confirm password","name":"Full name","organization":"Organization / Facility","submit":"Continue","noAccount":"Don't have an account?","hasAccount":"Already have an account?","backHome":"Back to Home","demoNote":"Password recovery is not available through the platform right now. Please contact us for help."},
+  "nav": {
+    "dashboard": "Dashboard",
+    "new": "New Assessment",
+    "history": "Assessment History",
+    "reports": "Reports",
+    "standards": "Standards",
+    "about": "About MUHAYYA",
+    "profile": "Profile",
+    "settings": "Settings"
+  },
+  "auth": {
+    "login": "Sign in",
+    "signIn": "Sign In",
+    "register": "Create account",
+    "forgot": "Forgot password?",
+    "email": "Email address",
+    "password": "Password",
+    "confirm": "Confirm password",
+    "name": "Full name",
+    "organization": "Organization / Facility",
+    "submit": "Continue",
+    "noAccount": "Don't have an account?",
+    "hasAccount": "Already have an account?",
+    "backHome": "Back to Home",
+    "demoNote": "Password recovery is not available through the platform right now. Please contact us for help."
+  },
   "dashboard": {
     "welcome": "Welcome",
     "subtitle": "Preliminary accessibility assessment",
@@ -210,10 +307,62 @@
     "viewFacility": "View Facility Details"
   },
   "common": {
-    "search":"Search","filter":"Filter","cancel":"Cancel","save":"Save","delete":"Delete","edit":"Edit","back":"Back","next":"Next","previous":"Previous","required":"Required","actions":"Actions","status":"Status","date":"Date","facility":"Facility","category":"Category","details":"Details","download":"Download PDF","print":"Print","logout":"Log out","language":"Language","demo":"Demo Results","real":"Model Results","unavailable":"Analysis Unavailable","meets":"Meets","notMeet":"Does Not Meet","verify":"Requires Verification","draft":"Draft","completed":"Completed","awaitingAnalysis":"Awaiting analysis","analyzing":"Analyzing","additionalInfo":"Additional information required","analysisFailed":"Analysis unsuccessful","unknownStatus":"Status unavailable","continue":"Continue","loadError":"We couldn’t load this information. Please try again.","actionError":"We couldn’t complete that action. Please try again.","retry":"Retry","loading":"Loading page","close":"Close","preliminary":"MUHAYYA provides a preliminary assessment to support decisions; it does not replace physical measurements or a specialist assessment."
+    "search": "Search",
+    "filter": "Filter",
+    "cancel": "Cancel",
+    "save": "Save",
+    "delete": "Delete",
+    "edit": "Edit",
+    "back": "Back",
+    "next": "Next",
+    "previous": "Previous",
+    "required": "Required",
+    "actions": "Actions",
+    "status": "Status",
+    "date": "Date",
+    "facility": "Facility",
+    "category": "Category",
+    "details": "Details",
+    "download": "Download PDF",
+    "print": "Print",
+    "logout": "Log out",
+    "language": "Language",
+    "demo": "Demo Results",
+    "real": "Model Results",
+    "unavailable": "Analysis Unavailable",
+    "meets": "Meets",
+    "notMeet": "Does Not Meet",
+    "verify": "Requires Verification",
+    "draft": "Draft",
+    "completed": "Completed",
+    "awaitingAnalysis": "Awaiting analysis",
+    "analyzing": "Analyzing",
+    "additionalInfo": "Additional information required",
+    "analysisFailed": "Analysis unsuccessful",
+    "unknownStatus": "Status unavailable",
+    "continue": "Continue",
+    "loadError": "We couldn’t load this information. Please try again.",
+    "actionError": "We couldn’t complete that action. Please try again.",
+    "retry": "Retry",
+    "loading": "Loading page",
+    "close": "Close",
+    "preliminary": "MUHAYYA provides a preliminary assessment to support decisions; it does not replace physical measurements or a specialist assessment."
   },
-  "notifications":{"title":"Notifications","empty":"No new notifications","disabled":"Notifications are disabled in profile settings"},
-  "categories":{"parking":"Accessible Parking","parkingDescription":"Parking spaces, access aisles, and nearby routes.","ramps":"Ramps","rampsDescription":"Ramps, handrails, and access routes.","entrances":"Entrances","entrancesDescription":"Entrances, doorways, and approach routes.","elevators":"Elevators","elevatorsDescription":"Elevator doors, controls, and surrounding clear space.","indoor":"Selected Indoor Facilities","indoorDescription":"Selected corridors and indoor facilities."},
+  "notifications": {
+    "title": "Notifications",
+    "empty": "No new notifications",
+    "disabled": "Notifications are disabled in profile settings"
+  },
+  "categories": {
+    "parking": "Accessible Parking",
+    "parkingDescription": "Parking spaces, access aisles, and nearby routes.",
+    "ramps": "Ramps",
+    "rampsDescription": "Ramps, handrails, and access routes.",
+    "entrances": "Doors",
+    "entrancesDescription": "Door clear opening, thresholds, and passage clearance.",
+    "elevators": "Elevators",
+    "elevatorsDescription": "Elevator doors, controls, and surrounding clear space."
+  },
   "assessment": {
     "name": "Assessment Name",
     "namePlaceholder": "Example: Administrative Building Assessment",
@@ -222,19 +371,111 @@
     "rename": "Rename assessment",
     "reassessmentOf": "Reassessment of",
     "renameFailed": "The assessment name could not be saved. Please try again.",
-    "title":"Create New Assessment","stepInfo":"Facility details","stepCategories":"Features to assess","stepReview":"Review","facilityName":"Facility name","facilityType":"Facility type","location":"Location","notes":"Notes","date":"Assessment date","selectCategories":"Choose one or more features to assess","create":"Create assessment","images":"Facility photos","uploadTitle":"Add clear photos of the selected feature","uploadText":"Use the button to choose photos or drag files into this area.","browse":"Choose Photos","imageNotes":"Photo notes","associate":"Associated feature","measurements":"Additional measurements","measurementGuidance":"Enter only measurements you can confirm. Leave fields blank if you do not know the measurement.","photoHeading":"Clearer Photos, More Accurate Assessments.","demoWarning":"Review your photos and enter only measurements you can confirm on site."
+    "title": "Create New Assessment",
+    "stepInfo": "Facility details",
+    "stepCategories": "Features to assess",
+    "stepReview": "Review",
+    "facilityName": "Facility name",
+    "facilityType": "Facility type",
+    "location": "Location",
+    "notes": "Notes",
+    "date": "Assessment date",
+    "selectCategories": "Choose one or more features to assess",
+    "create": "Create assessment",
+    "images": "Facility photos",
+    "uploadTitle": "Add clear photos of the selected feature",
+    "uploadText": "Use the button to choose photos or drag files into this area.",
+    "browse": "Choose Photos",
+    "imageNotes": "Photo notes",
+    "associate": "Associated feature",
+    "measurements": "Additional measurements",
+    "measurementGuidance": "Enter only measurements you can confirm. Leave fields blank if you do not know the measurement.",
+    "photoHeading": "Clearer Photos, More Accurate Assessments.",
+    "demoWarning": "Review your photos and enter only measurements you can confirm on site."
   },
   "analysis": {
-    "title":"Photo Analysis","status":"Analysis status","analyze":"Start Analysis","detected":"Visible accessibility features","confidence":"Confidence","retry":"Retry","noImages":"No photos have been uploaded for this assessment","readyText":"Analysis reviews the photos and recorded measurements, then identifies findings that need further verification.","checking":"Checking analysis service availability…","available":"The analysis service is available.","unavailable":"The intelligent analysis service is currently unavailable. Please try again later.","checkAgain":"Check availability again","processing":"Analyzing photos. Please wait."
+    "title": "Photo Analysis",
+    "status": "Analysis status",
+    "analyze": "Start Analysis",
+    "detected": "Visible accessibility features",
+    "confidence": "Confidence",
+    "retry": "Retry",
+    "noImages": "No photos have been uploaded for this assessment",
+    "readyText": "Analysis reviews the photos and recorded measurements, then identifies findings that need further verification.",
+    "checking": "Checking analysis service availability…",
+    "available": "The analysis service is available.",
+    "unavailable": "The intelligent analysis service is currently unavailable. Please try again later.",
+    "checkAgain": "Check availability again",
+    "processing": "Analyzing photos. Please wait."
   },
   "results": {
-    "title":"Assessment Results","readiness":"Accessibility readiness","notCalculated":"No readiness score is available for this assessment.","barriers":"Potential barriers","recommendations":"Improvement Opportunities","criteria":"Criterion Results","missing":"Additional measurements are required","distribution":"Results Summary","issues":"Findings","noFindings":"No analysis results are saved for this assessment yet.","measuredValue":"Recorded measurement","measurementSource":"Measurement source","requirement":"Applicable verified requirement","explanation":"Explanation","evidence":"Evidence","evidenceRequired":"Evidence or information needed","recommendation":"Improvement opportunity","estimatedMeasurements":"Estimated measurements","noRequirement":"No verified requirement is available for this criterion.","sources":{"modelEstimated":"Model-estimated","userProvided":"User-provided","verified":"Verified","missing":"Not available","unknown":"Not specified"}
+    "title": "Assessment Results",
+    "readiness": "Accessibility readiness",
+    "notCalculated": "No readiness score is available for this assessment.",
+    "barriers": "Potential barriers",
+    "recommendations": "Improvement Opportunities",
+    "criteria": "Criterion Results",
+    "missing": "Additional measurements are required",
+    "distribution": "Results Summary",
+    "issues": "Findings",
+    "noFindings": "No analysis results are saved for this assessment yet.",
+    "measuredValue": "Recorded measurement",
+    "measurementSource": "Measurement source",
+    "requirement": "Applicable verified requirement",
+    "explanation": "Explanation",
+    "evidence": "Evidence",
+    "evidenceRequired": "Evidence or information needed",
+    "recommendation": "Improvement opportunity",
+    "estimatedMeasurements": "Estimated measurements",
+    "noRequirement": "No verified requirement is available for this criterion.",
+    "sources": {
+      "modelEstimated": "Model-estimated",
+      "userProvided": "User-provided",
+      "verified": "Verified",
+      "missing": "Not available",
+      "unknown": "Not specified"
+    }
   },
   "reports": {
-    "title":"Reports","subtitle":"Create a report for any saved assessment and check its status before downloading.","empty":"No matching assessments","filterFacility":"Facility","filterCategory":"Feature","filterDate":"Date","reference":"Report reference","type":"Report type","notGenerated":"Not generated","generate":"Create Report","downloadError":"The report could not be created. Please try again.","types":{"draft":"Draft report","completed":"Completed assessment report","verification":"Report requiring verification","failed":"Incomplete analysis report"}
+    "title": "Reports",
+    "subtitle": "Create a report for any saved assessment and check its status before downloading.",
+    "empty": "No matching assessments",
+    "filterFacility": "Facility",
+    "filterCategory": "Feature",
+    "filterDate": "Date",
+    "reference": "Report reference",
+    "type": "Report type",
+    "notGenerated": "Not generated",
+    "generate": "Create Report",
+    "downloadError": "The report could not be created. Please try again.",
+    "types": {
+      "draft": "Draft report",
+      "completed": "Completed assessment report",
+      "verification": "Report requiring verification",
+      "failed": "Incomplete analysis report"
+    }
   },
-  "standards":{"title":"Assessment Standards","subtitle":"Verified criteria used to assess accessibility features","identifier":"Identifier","evidence":"Required measurement or evidence","method":"Assessment method","source":"Reference","pending":"Not verified","empty":"No verified criteria are available for this feature."},
-  "profilePage":{"title":"Profile & Settings","account":"Account information","preferences":"Preferences","notifications":"Application notifications","created":"Account created","changePassword":"Change password","oldPassword":"Current password","newPassword":"New password","saveChanges":"Save changes"},
+  "standards": {
+    "title": "Assessment Standards",
+    "subtitle": "Verified criteria used to assess accessibility features",
+    "identifier": "Identifier",
+    "evidence": "Required measurement or evidence",
+    "method": "Assessment method",
+    "source": "Reference",
+    "pending": "Not verified",
+    "empty": "No verified criteria are available for this feature."
+  },
+  "profilePage": {
+    "title": "Profile & Settings",
+    "account": "Account information",
+    "preferences": "Preferences",
+    "notifications": "Application notifications",
+    "created": "Account created",
+    "changePassword": "Change password",
+    "oldPassword": "Current password",
+    "newPassword": "New password",
+    "saveChanges": "Save changes"
+  },
   "privacyManagement": {
     "title": "Privacy and Data",
     "description": "Learn about your personal data rights and submit privacy-related requests to the MUHAYYA team.",
@@ -253,8 +494,55 @@
       "contact": "Privacy Inquiry"
     }
   },
-  "about":{"title":"About MUHAYYA","purpose":"Purpose","purposeText":"A decision-support platform that helps facility owners and managers identify potential barriers for wheelchair users and understand where improvements may be needed.","ai":"How intelligent analysis helps","aiText":"Computer vision helps review photos and identify visible accessibility features when analysis completes. Measurements require appropriate evidence and verification.","workflow":"Assessment process","limitations":"Assessment limits","limitationsText":"MUHAYYA provides a preliminary assessment to support decisions. It does not replace physical measurements or a specialist on-site assessment, provide official certification, or verify government facility registrations."},
-  "facility":{"title":"Facility Registration","settings":"Facility Settings","details":"Facility Details","name":"Facility Name","type":"Facility Type","description":"Facility Description","location":"Location Information","region":"Administrative Region","city":"City","neighborhood":"Neighborhood","nationalAddress":"Saudi National Address","building":"Building Number","street":"Street Name","postal":"Postal Code","additional":"Additional Number","shortAddress":"Short Address","precise":"Precise Location","latitude":"Latitude","longitude":"Longitude","mapPreview":"Map Preview","mapNote":"Map is optional and uses an OpenStreetMap preview.","save":"Save Facility","manualVerification":"Some information may require an on-site check.","scope":"Facilities in Makkah City can be registered.","education":"Educational Facility","healthcare":"Healthcare Facility","government":"Government Facility","commercial":"Commercial Facility","hospitality":"Hospitality Facility","recreational":"Recreational Facility","sports":"Sports Facility","cultural":"Cultural Facility","religious":"Religious Facility","other":"Other","makkahCity":"Makkah","publicId":"MUHAYYA Facility ID","identificationOptional":"An optional field to complete your facility’s identification details."},
+  "about": {
+    "title": "About MUHAYYA",
+    "purpose": "Purpose",
+    "purposeText": "A decision-support platform that helps facility owners and managers identify potential barriers for wheelchair users and understand where improvements may be needed.",
+    "ai": "How intelligent analysis helps",
+    "aiText": "Computer vision helps review photos and identify visible accessibility features when analysis completes. Measurements require appropriate evidence and verification.",
+    "workflow": "Assessment process",
+    "limitations": "Assessment limits",
+    "limitationsText": "MUHAYYA provides a preliminary assessment to support decisions. It does not replace physical measurements or a specialist on-site assessment, provide official certification, or verify government facility registrations."
+  },
+  "facility": {
+    "title": "Facility Registration",
+    "settings": "Facility Settings",
+    "details": "Facility Details",
+    "name": "Facility Name",
+    "type": "Facility Type",
+    "description": "Facility Description",
+    "location": "Location Information",
+    "region": "Administrative Region",
+    "city": "City",
+    "neighborhood": "Neighborhood",
+    "nationalAddress": "Saudi National Address",
+    "building": "Building Number",
+    "street": "Street Name",
+    "postal": "Postal Code",
+    "additional": "Additional Number",
+    "shortAddress": "Short Address",
+    "precise": "Precise Location",
+    "latitude": "Latitude",
+    "longitude": "Longitude",
+    "mapPreview": "Map Preview",
+    "mapNote": "Map is optional and uses an OpenStreetMap preview.",
+    "save": "Save Facility",
+    "manualVerification": "Some information may require an on-site check.",
+    "scope": "Facilities in Makkah City can be registered.",
+    "education": "Educational Facility",
+    "healthcare": "Healthcare Facility",
+    "government": "Government Facility",
+    "commercial": "Commercial Facility",
+    "hospitality": "Hospitality Facility",
+    "recreational": "Recreational Facility",
+    "sports": "Sports Facility",
+    "cultural": "Cultural Facility",
+    "religious": "Religious Facility",
+    "other": "Other",
+    "makkahCity": "Makkah",
+    "publicId": "MUHAYYA Facility ID",
+    "identificationOptional": "An optional field to complete your facility’s identification details."
+  },
   "public": {
     "navHome": "Home",
     "navAbout": "About MUHAYYA",
@@ -287,9 +575,8 @@
     "areasDescription": "MUHAYYA introduces accessibility elements that can be considered in public-facility assessments.",
     "areaParking": "Accessible Parking",
     "areaRamps": "Ramps",
-    "areaEntrances": "Entrances",
+    "areaEntrances": "Doors",
     "areaElevators": "Elevators",
-    "areaIndoor": "Indoor Facilities",
     "purposeLabel": "Our Human Purpose",
     "teamLabel": "The MUHAYYA Team",
     "teamEmailLabel": "Email {{name}}",
@@ -386,7 +673,7 @@
       },
       "facilities": {
         "question": "What types of facilities can be assessed?",
-        "answer": "MUHAYYA supports preliminary assessments of accessible parking, ramps, entrances, elevators, and selected indoor facilities."
+        "answer": "MUHAYYA covers accessible parking, ramps, doors, and elevators. AI assessment in the current demonstration is limited to ramps."
       },
       "ai": {
         "question": "How does the AI assessment work?",
@@ -474,7 +761,16 @@
     "reference": "Reference",
     "type": "Type",
     "subject": "Subject",
-    "status": "Status",
+    "status": {
+      "submitted": "Submitted",
+      "under_review": "Under Review",
+      "completed": "Completed",
+      "denied": "Denied",
+      "received": "Received",
+      "in_review": "In Review",
+      "resolved": "Resolved",
+      "closed": "Closed"
+    },
     "submitted": "Submitted",
     "actions": "Actions",
     "loading": "Loading...",
@@ -513,15 +809,6 @@
       "accessibility": "Accessibility",
       "privacy": "Privacy",
       "other": "Other"
-    },
-    "status": {
-      "submitted": "Submitted",
-      "under_review": "Under Review",
-      "completed": "Completed",
-      "denied": "Denied",
-      "received": "Received",
-      "in_review": "In Review",
-      "resolved": "Resolved",
-      "closed": "Closed"
     }
-  }}
+  }
+}

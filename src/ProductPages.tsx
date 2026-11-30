@@ -1,4 +1,3 @@
-import { demoFetch } from './demoApi'
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { FormEvent, MouseEvent } from 'react'
 import { NavLink, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
@@ -611,7 +610,7 @@ export function ContactPage({ user, onSubmit }: { user: ContactUser; onSubmit: (
 
   useEffect(() => {
     let active = true
-    demoFetch('/api/public/contact')
+    fetch(`http://${window.location.hostname}:8000/api/public/contact`)
       .then(response => {
         if (!response.ok) throw new Error('Contact configuration unavailable')
         return response.json()
@@ -672,7 +671,7 @@ export function ContactPage({ user, onSubmit }: { user: ContactUser; onSubmit: (
     }
   }
 
-  return <section className="contact-page" aria-labelledby="contact-heading"><p role="status">{ar ? "هذه نسخة استعراضية؛ لا تُرسل الرسائل إلى الفريق. لا تدخل بيانات حقيقية." : "Demo only: messages are not sent. Do not enter real information."}</p>
+  return <section className="contact-page" aria-labelledby="contact-heading">
     <p className="public-section-label">{copy.title}</p>
     <h1 id="contact-heading">{copy.heading}</h1>
     <p className="contact-intro">{copy.description}</p>
@@ -737,10 +736,10 @@ export function TeamSection() {
       || document.documentElement.classList.contains('a11y-reduced-motion')
     const frame = requestAnimationFrame(() => {
       section.focus({ preventScroll: true })
-      section.scrollIntoView({ behavior: reducedMotion ? 'auto' : 'instant', block: 'start' })
+      section.scrollIntoView({ behavior: reducedMotion ? 'auto' : 'smooth', block: 'start' })
     })
     return () => cancelAnimationFrame(frame)
-  }, [location.hash, location.key])
+  }, [location.hash])
   return <section ref={teamSectionRef} id="team" tabIndex={-1} className="public-team" aria-labelledby="team-heading">
     <p className="public-section-label">{t('public.teamLabel')}</p>
     <h2 id="team-heading">{ar ? 'بأيادٍ سعوديّة، وبرؤية إنسانيّة.' : 'Built by Saudi Hands, Driven by a Human Vision.'}</h2>
@@ -879,7 +878,7 @@ export function LegalPage({ page }: { page: keyof typeof legalContent | 'privacy
   const contentsTitle = privacyContent?.contentsTitle ?? termsCopy?.contentsTitle ?? accessibilityCopy?.contentsTitle
   const tocNavId = accessibilityCopy ? 'accessibility-toc-nav' : 'privacy-toc-nav'
   const [activeLegalSectionState, setActiveLegalSectionState] = useState(() => {
-    const match = location.hash.match(/^#(?:privacy|terms|accessibility)-section-(\d+)$/)
+    const match = window.location.hash.match(/^#(?:privacy|terms|accessibility)-section-(\d+)$/)
     return { page, index: match ? Number(match[1]) - 1 : 0 }
   })
   const activeLegalSection = activeLegalSectionState.page === page ? activeLegalSectionState.index : 0
@@ -923,7 +922,7 @@ export function LegalPage({ page }: { page: keyof typeof legalContent | 'privacy
   }, [page, sectionNavigation])
 
   useLayoutEffect(() => {
-    const hash = location.hash
+    const hash = window.location.hash
     if (!sectionNavigation || !hash) return
     const section = document.getElementById(hash.slice(1))
     const sectionClass = page === 'terms'
@@ -998,7 +997,6 @@ export function LegalPage({ page }: { page: keyof typeof legalContent | 'privacy
     {!privacyContent && !termsCopy && !accessibilityCopy && <p className="public-section-label">{contentTitle}</p>}
     <h1 id="legal-heading">{contentTitle}</h1>
     {(privacyContent || termsCopy || accessibilityCopy) && <p className="privacy-subtitle">{privacyContent?.subtitle ?? termsCopy?.subtitle ?? accessibilityCopy?.subtitle}</p>}
-    {(privacyContent || termsCopy) && <p className="legal-intro" role="note">{ar ? "في النسخة الاستعراضية، تُحفظ البيانات في متصفحك فقط؛ لا تُرسل الطلبات إلى الفريق. استخدم بيانات وهمية، ويمكن حذفها بإعادة الضبط. لا يوجد تسجيل دخول حقيقي أو تحليل آلي." : "In this demo, records stay in your browser; requests are not sent to the team. Use fictional data and reset to delete it. No real authentication or automated analysis is provided."}</p>}
     {privacyContent ? <>
       <p className="legal-intro">{privacyContent.introOpening}</p>
       <p className="legal-intro">{privacyContent.introLegalBasis}</p>
