@@ -737,10 +737,10 @@ export function TeamSection() {
       || document.documentElement.classList.contains('a11y-reduced-motion')
     const frame = requestAnimationFrame(() => {
       section.focus({ preventScroll: true })
-      section.scrollIntoView({ behavior: reducedMotion ? 'auto' : 'smooth', block: 'start' })
+      section.scrollIntoView({ behavior: reducedMotion ? 'auto' : 'instant', block: 'start' })
     })
     return () => cancelAnimationFrame(frame)
-  }, [location.hash])
+  }, [location.hash, location.key])
   return <section ref={teamSectionRef} id="team" tabIndex={-1} className="public-team" aria-labelledby="team-heading">
     <p className="public-section-label">{t('public.teamLabel')}</p>
     <h2 id="team-heading">{ar ? 'بأيادٍ سعوديّة، وبرؤية إنسانيّة.' : 'Built by Saudi Hands, Driven by a Human Vision.'}</h2>

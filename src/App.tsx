@@ -333,6 +333,7 @@ function PublicHeader({switchLang}:{switchLang:()=>void}){
 }
 
 function PublicFooter(){
+  const location=useLocation()
   const {t}=useTranslation()
   const [currentYear]=useState(()=>new Date().getFullYear())
   const [backToTopVisible,setBackToTopVisible]=useState(false)
@@ -343,6 +344,10 @@ function PublicFooter(){
     setBackToTopVisible(visible)
   },[])
   useLayoutEffect(()=>{
+    if(location.hash==='#team'){
+      preserveFooterBottom.current=false
+      return
+    }
     if(!backToTopVisible||!preserveFooterBottom.current)return
     preserveFooterBottom.current=false
     const target=getPublicScrollTarget()
