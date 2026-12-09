@@ -43,9 +43,9 @@ try{
         : tr('مسودّة','Draft')],[tr('الفئات','Assessed features'),a.categories.map(c=>label(labels.CATEGORY_LABELS,c)).join(' · ')],[tr('تاريخ إنشاء التقرير','Report generated'),date]];
  
 const units:Record<string,string> = {
-  ramp_width:tr('سم','cm'),
-  ramp_rise:tr('سم','cm'),
-  ramp_run:tr('سم','cm'),
+  ramp_width:tr('ملم','mm'),
+  ramp_rise:tr('ملم','mm'),
+  ramp_run:tr('ملم','mm'),
   ramp_slope:'%',
   ramp_illumination:tr('لوكس','lux')
 };
@@ -85,7 +85,7 @@ const localize = (value:unknown):string => {
   return translations[text]||text;
 };
 
-const measurements=Object.entries(a.measurements||{}).filter(([k,v])=>!k.endsWith('_source')&&v!==''&&v!=null).map(([k,v])=>`<tr><td>${esc(label(labels.MEASUREMENT_LABELS,k))}</td><td dir="${ar?'rtl':'ltr'}"><span dir="ltr" style="display:inline-block;unicode-bidi:isolate">${esc(v)}</span> <span dir="${ar?'rtl':'ltr'}" style="display:inline-block;unicode-bidi:isolate;letter-spacing:normal">${esc(units[k]||'')}</span></td><td>${tr('إدخال المستخدم','User-provided')}</td><td>${tr('يتطلّب التحقّق','Requires verification')}</td></tr>`).join('');
+const measurements=Object.entries(a.measurements||{}).filter(([k,v])=>!k.endsWith('_source')&&v!==''&&v!=null).map(([k,v])=>`<tr><td>${esc(label(labels.MEASUREMENT_LABELS,k))}</td><td dir="${ar?'rtl':'ltr'}"><span dir="ltr" style="display:inline-block;unicode-bidi:isolate">${esc(['ramp_width','ramp_rise','ramp_run'].includes(k)?Number((Number(v)*10).toPrecision(12)):v)}</span> <span dir="${ar?'rtl':'ltr'}" style="display:inline-block;unicode-bidi:isolate;letter-spacing:normal">${esc(units[k]||'')}</span></td><td>${tr('إدخال المستخدم','User-provided')}</td><td>${tr('يتطلّب التحقّق','Requires verification')}</td></tr>`).join('');
  
  const response = await demoFetch(
    `/api/assessments/${a.id}/results`
