@@ -632,6 +632,10 @@ function HowItWorks({switchLang,user}:{switchLang:()=>void,user:User|null}){
   return <div className="public-site how-page how-refined">
     <PublicHeader switchLang={switchLang}/>
     <main id="main-content">
+      <section className="how-process">
+        <h2>{tr('رحلة التقييم','The assessment journey')}</h2>
+        <div className="how-stages compact-stages">{stages.map(({Icon,title,desc})=><article className="compact-stage" key={title}><div className="compact-stage-icon"><Icon size={24} aria-hidden="true"/></div><h3>{title}</h3><p>{desc}</p></article>)}</div>
+      </section>
       <section className="how-demo">
         <div className="how-example-heading"><div><h1>{tr('كيف يرى مُهيّأ عناصر الوصول؟','How does MUHAYYA see accessibility features?')}</h1><p>{tr('استكشف تحليل صورة منحدر وجرّب أثر القياسات على الجاهزية.','Explore a ramp analysis and try how measurements affect readiness.')}</p></div><span className="example-category"><AccessibilityIcon size={17}/>{tr('المنحدرات','Ramps')}</span></div>
         <div className="example-card">
@@ -657,16 +661,12 @@ function HowItWorks({switchLang,user}:{switchLang:()=>void,user:User|null}){
         </div>
         {originalZoom&&<PresentationDialog wide title={tr('الصورة الأصلية','Original photograph')} closeLabel={tr('إغلاق','Close')} onClose={()=>setOriginalZoom(false)}><img className="dialog-original-image" src={image} alt={tr('المنحدر','Ramp')}/></PresentationDialog>}
       </section>
-      <section className="how-process">
-        <h2>{tr('رحلة التقييم','The assessment journey')}</h2>
-        <div className="how-stages compact-stages">{stages.map(({Icon,title,desc})=><article className="compact-stage" key={title}><div className="compact-stage-icon"><Icon size={24} aria-hidden="true"/></div><h3>{title}</h3><p>{desc}</p></article>)}</div>
-      </section>
       <section className="how-details-compact">
         <details><summary>{tr('التقنيات المستخدمة','Technology used')}</summary><p>{tr('نموذج YOLO11n لاكتشاف المنحدرات، وOpenCV لتحليل الحواف في الصورة، ومحرك قواعد لمقارنة القياسات المدخلة بالاشتراطات المرجعية.','YOLO11n detects ramps; OpenCV analyzes image-space edges; a rule-based engine compares supplied measurements with reference requirements.')}</p></details>
         <details><summary>{tr('كيف تُحسب الجاهزية والتغطية؟','How are readiness and coverage calculated?')}</summary><p>{tr('الجاهزية = عدد المعايير المستوفية ÷ عدد المعايير المقيّمة. التغطية = عدد المعايير التي أمكن تقييمها ÷ إجمالي المعايير المختارة. تضرب النتيجتان في 100، ولا تُحسب حالات التحقق ضمن المعايير المقيّمة.','Readiness = met criteria ÷ evaluated criteria; coverage = evaluated criteria ÷ all selected criteria. Both are multiplied by 100. Criteria requiring verification do not count as evaluated.')}</p></details>
         <details><summary>{tr('حدود التقييم والتحقق الميداني','Assessment limitations and field verification')}</summary><p>{t('public.verificationDescription')} {t('public.verificationAdditional')}</p><p>{tr('لا يُعدّ التقييم شهادة اعتماد رسمية.','The assessment is not an official certification.')}</p></details>
       </section>
-      <section className="public-cta how-cta"><h2>{t('public.howCtaHeading')}</h2><button type="button" className="public-primary public-primary-light" onClick={()=>navigate(user?'/new':'/register')}>{t('public.howCtaPrimary')}</button></section>
+      <section className="public-cta how-cta"><h2>{t('public.howCtaHeading')}</h2><p className="how-cta-description">{t('public.howCtaDescription')}</p><button type="button" className="public-primary public-primary-light" onClick={()=>navigate(user?'/new':'/register')}>{t('public.howCtaPrimary')}</button></section>
     </main>
     <PublicFooter/>
   </div>

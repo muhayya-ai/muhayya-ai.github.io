@@ -2989,3 +2989,91 @@ html[data-a11y-text-scale="175"] .how-refined .example-measurement-grid,html[dat
  .how-refined .example-note{margin-bottom:0}
 }
 html[data-a11y-text-scale="150"] .how-refined .example-overview,html[data-a11y-text-scale="175"] .how-refined .example-overview,html[data-a11y-text-scale="200"] .how-refined .example-overview{grid-template-columns:1fr}
+
+
+/* V6 — visual polish only. No changes to scoring, team section or workflow logic. */
+.how-refined .how-process{padding:38px max(24px,calc((100% - 1156px)/2)) 32px;background:var(--soft-sand)}
+.how-refined .how-process>h2{margin:0 0 22px;text-align:start;font-size:clamp(26px,2.5vw,34px);line-height:1.45}
+.how-refined .compact-stages{gap:14px}
+.how-refined .compact-stage{background:#fff;border:1px solid #e1e6dd;border-radius:15px;padding:22px 18px;box-shadow:0 6px 22px rgba(28,57,42,.035);min-width:0}
+.how-refined .compact-stage-icon{border-radius:12px}
+.how-refined .compact-stage h3{line-height:1.55}
+.how-refined .compact-stage p{line-height:1.8}
+.how-refined .how-demo{padding-top:38px}
+.how-refined .how-example-heading{margin-bottom:20px}
+.how-refined .example-card{box-shadow:0 12px 36px rgba(32,65,48,.045);border-radius:17px}
+.how-refined .example-tabs button{min-height:45px}
+/* App-wide rhythm: improve scanning, without moving or hiding controls. */
+.app-shell .content{min-width:0}
+.app-shell .metric-grid{gap:15px}
+.app-shell .metric-card{border-radius:15px;min-height:102px;transition:border-color .18s ease,box-shadow .18s ease}
+.app-shell .metric-card:hover{border-color:#cbd9cd;box-shadow:0 7px 20px rgba(36,70,56,.055)}
+.app-shell .dashboard-content-grid{gap:18px;align-items:stretch}
+.app-shell .recent,.app-shell .latest-result{border-radius:15px;padding:21px}
+.app-shell .assessment-row{min-height:72px;height:auto;padding-block:12px;transition:background .15s ease}
+.app-shell .assessment-row:hover{background:#f5f8f3}
+.app-shell .latest-thumb{border-radius:12px}
+.app-shell .latest-thumb img{object-fit:cover}
+.app-shell .card-head{gap:12px}
+.app-shell .criterion-findings-grid{gap:16px}
+.app-shell .criterion-finding-card{border-radius:15px;padding:20px!important;gap:15px;box-shadow:0 4px 18px rgba(36,70,56,.035)}
+.app-shell .finding-card-heading{gap:12px}
+.app-shell .finding-card-measurements{background:#f5f7f3;padding:15px;border-radius:11px}
+.app-shell .finding-card-recommendation{border-inline-start:3px solid #b7a078;padding:12px 14px}
+.app-shell .table-wrap,.app-shell .table-container{max-width:100%;overflow-x:auto}
+.app-shell .table-tools{gap:12px}
+.app-shell :is(button,a,input,select,textarea):focus-visible{outline:3px solid #a8c5b2;outline-offset:3px}
+@media(max-width:760px){
+ .how-refined .how-process{padding:28px 16px}
+ .how-refined .how-process>h2{font-size:27px;margin-bottom:16px}
+ .how-refined .compact-stage{padding:17px 15px}
+ .how-refined .how-demo{padding-top:25px}
+ .app-shell .recent,.app-shell .latest-result{padding:16px}
+ .app-shell .criterion-finding-card{padding:16px!important}
+}
+@media(prefers-reduced-motion:reduce){.app-shell .metric-card,.app-shell .assessment-row{transition:none}}
+
+/* V6.1 — unified educational layout; no scoring or application behavior changes. */
+.how-refined .how-process {
+  box-sizing:border-box; max-width:none; width:100%; margin:0;
+  padding:36px max(24px,calc((100% - 1156px)/2)) 30px;
+  background:var(--soft-sand);
+}
+.how-refined .how-process>h2,
+.how-refined .how-process>.compact-stages {max-width:1156px;margin-inline:auto}
+.how-refined .how-process>h2 {margin-bottom:19px}
+.how-refined .compact-stages {counter-reset:muhayya-step;gap:14px}
+.how-refined .compact-stage {counter-increment:muhayya-step;min-height:160px;
+  display:flex;flex-direction:column;align-items:flex-start;box-sizing:border-box;
+  padding:17px 18px 19px;box-shadow:0 4px 16px rgba(28,57,42,.025)}
+.how-refined .compact-stage::before {content:counter(muhayya-step, decimal-leading-zero);
+  position:absolute;top:20px;inset-inline-end:18px;color:#9c855e;font-weight:700;
+  font-size:12px;letter-spacing:.06em;direction:ltr}
+.how-refined .compact-stage-icon {width:40px;height:40px;margin-bottom:12px}
+.how-refined .compact-stage-icon svg {width:21px;height:21px}
+.how-refined .compact-stage h3 {font-size:16px;margin-bottom:5px}
+.how-refined .compact-stage p {font-size:13px;line-height:1.75}
+.how-refined .how-demo {box-sizing:border-box;padding:32px max(24px,calc((100% - 1156px)/2)) 38px;
+  background:var(--soft-sand)}
+.how-refined .how-example-heading {max-width:1156px;margin-inline:auto;margin-bottom:18px}
+.how-refined .example-card {max-width:1156px;margin-inline:auto}
+.how-refined .how-cta {padding:34px 20px 38px}
+.how-refined .how-cta h2 {margin-bottom:7px}
+.how-refined .how-cta-description {max-width:650px;margin:0 auto 19px;
+  font-size:14px;line-height:1.9;color:#e5ede7;text-align:center}
+@media(max-width:900px){
+ .how-refined .compact-stages {grid-template-columns:repeat(2,minmax(0,1fr))}
+ .how-refined .compact-stage {min-height:155px}
+}
+@media(max-width:600px){
+ .how-refined .how-process {padding:25px 16px 22px}
+ .how-refined .how-demo {padding:24px 16px 28px}
+ .how-refined .compact-stages {grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+ .how-refined .compact-stage {min-height:154px;padding:14px 12px}
+ .how-refined .compact-stage::before {top:16px;inset-inline-end:12px}
+ .how-refined .compact-stage-icon {width:36px;height:36px;margin-bottom:9px}
+ .how-refined .compact-stage h3 {font-size:14px}
+ .how-refined .compact-stage p {font-size:12px}
+ .how-refined .how-cta-description {font-size:13px}
+}
+@media(max-width:360px){.how-refined .compact-stages {grid-template-columns:1fr}.how-refined .compact-stage{min-height:0}}
