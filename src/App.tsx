@@ -5,11 +5,14 @@ import { ConfirmDialog, PresentationDialog } from './PresentationDialog'
 import { standardsCatalog, GUIDE_URL } from './standardsCatalog'
 import {
   getDemoToken,
-  setDemoToken
+  setDemoToken,
+  readLocal, writeLocal, removeLocal
 } from './demoStorage'
 import { resetDemo } from './demoApi'
 
-import { printDemoReport } from './demoReport'
+import { PhotoQualityIndicator, AnalysisProgressPanel, MeasurementValidation, ImprovementPlan, ResultComparison } from './AssessmentInsightPanels'
+import { validateMeasurements, inputValue, type AnalysisProgress, type InsightResult } from './assessmentInsights'
+import type { PhotoQuality } from './imageQuality'
 import { demoFetch } from './demoApi'
 import { lazy, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { FormEvent, ReactNode } from 'react'
@@ -31,8 +34,8 @@ const TeamSection = lazy(() => import('./ProductPages').then(module => ({ defaul
 
 
 type User = {id:number,name:string,email:string,organization?:string,preferred_language:string,notifications_enabled:boolean,created_at:string}
-type Assessment = {id:number,assessment_name:string|null,facility_name:string,facility_type?:string,location?:string,assessment_date:string,notes?:string,categories:string[],measurements?:Record<string,string>,status:string,readiness_score?:number}
-type AssessmentImage = {id:number,filename:string,category?:string,note?:string}
+type Assessment = {id:number,assessment_name:string|null,facility_name:string,facility_type?:string,location?:string,assessment_date:string,notes?:string,categories:string[],measurements?:Record<string,string>,status:string,readiness_score?:number|null,assessment_coverage?:number,original_assessment_id?:number|null,facility_public_id?:string}
+type AssessmentImage = {id:number,filename:string,category?:string,note?:string,quality?:PhotoQuality}
 type Facility = {id:number,public_id?:string,name:string,name_ar?:string,name_en?:string,facility_type:string,custom_facility_type?:string,sector?:string,identification_type?:string,identification_value?:string,custom_identification_type?:string,identification_verification_status?:string,institutional_role?:string,custom_institutional_role?:string,registration_status?:string,is_demo?:boolean,location?:string,description?:string,region_code:string,city_code:string,neighborhood_id?:string,latitude?:number,longitude?:number,national_address:Record<string,string>,created_at?:string}
 type ReportAssessment=Assessment & {reference?:string,generated_at?:string}
 
@@ -52,12 +55,12 @@ function displayDate(value:string,language:string){
 
 const API='/api'
 const getToken = getDemoToken
-async function api(path:string,options:RequestInit={}){
+async function api(path:string,options:RequestInit={},onProgress?:(progress:AnalysisProgress)=>void){
   const headers=new Headers(options.headers)
   const token=getToken()
   if(token)headers.set('Authorization',`Bearer ${token}`)
   if(options.body&&!(options.body instanceof FormData))headers.set('Content-Type','application/json')
-  const res=await demoFetch(API+path,{...options,headers})
+  const res=await demoFetch(API+path,{...options,headers},onProgress)
   if(!res.ok){
     const body=await res.json().catch(()=>({detail:'Request failed'}))
     throw new Error(body.detail||'Request failed')
@@ -569,21 +572,20 @@ function PublicAbout({switchLang}:{switchLang:()=>void}){
   const {t}=useTranslation()
   const navigate=useNavigate()
   const sections=[
-    ['01',t('public.aboutSectionVisionTitle'),t('public.aboutSectionVisionText')],
-    ['02',t('public.aboutSectionGoalTitle'),t('public.aboutSectionGoalText')],
-    ['03',t('public.aboutSectionTechnologyTitle'),t('public.aboutSectionTechnologyText')],
-    ['04',t('public.aboutSectionRoleTitle'),t('public.aboutSectionRoleText')],
+    {Icon:AccessibilityIcon,title:t('public.aboutSectionVisionTitle'),text:t('public.aboutSectionVisionText')},
+    {Icon:ImageIcon,title:t('public.aboutSectionGoalTitle'),text:t('public.aboutSectionGoalText')},
+    {Icon:ShieldCheck,title:t('public.aboutSectionTechnologyTitle'),text:t('public.aboutSectionTechnologyText')},
+    {Icon:BarChart3,title:t('public.aboutSectionRoleTitle'),text:t('public.aboutSectionRoleText')},
   ]
   return <div className="public-site public-about-page">
     <PublicHeader switchLang={switchLang}/>
     <main id="main-content">
       <section className="public-about-intro">
-        <p className="public-section-label">{t('public.navAbout')}</p>
-        <h1>{t('public.aboutPageHeading')}</h1>
+        <div className="about-intro-heading"><p className="public-section-label">{t('public.navAbout')}</p><h1>{t('public.aboutPageHeading')}</h1></div>
         <p>{t('public.aboutPageDescription')}</p>
       </section>
-      <section className="public-about-sections">{sections.map(([number,title,text])=><article key={number}><span>{number}</span><div><h2>{title}</h2><p>{text}</p></div></article>)}</section>
-      <section className="public-cta"><h2>{t('public.ctaHeading')}</h2><p>{t('public.ctaDescription')}</p><button className="public-primary public-primary-light" onClick={()=>navigate('/register')}>{t('public.ctaPrimary')}</button></section>
+      <section className="public-about-sections">{sections.map(({Icon,title,text})=><article key={title}><div className="about-principle-icon"><Icon aria-hidden="true" size={23}/></div><div><h2>{title}</h2><p>{text}</p></div></article>)}</section>
+      <section className="public-cta about-compact-cta"><div><h2>{t('public.ctaHeading')}</h2><p>{t('public.ctaDescription')}</p></div><button className="public-primary public-primary-light" onClick={()=>navigate('/register')}>{t('public.ctaPrimary')}</button></section>
       <TeamSection/>
     </main>
     <PublicFooter/>
@@ -615,9 +617,9 @@ function HowItWorks({switchLang,user}:{switchLang:()=>void,user:User|null}){
   },rampExample.detected_objects.length)
   const {meets,failed,pending,evaluated,coverage,readiness}=summarizeRampCriteria(criteria)
   const exampleFields=[
-    {key:'width',label:tr('العرض الصافي بين الدرابزين','Clear width between handrails'),unit:tr('ملم','mm'),hint:<><bdi dir="ltr">950–1100</bdi> {tr('ملم','mm')}</>},
-    {key:'slope',label:tr('ميل المنحدر','Ramp slope'),unit:'%',hint:<bdi dir="ltr">4–6.25%</bdi>},
-    {key:'light',label:tr('الإضاءة','Illumination'),unit:tr('لوكس','lux'),hint:tr('100 لوكس على الأقل','Minimum 100 lux')}
+    {key:'width',label:tr('العرض الصافي بين الدرابزين','Clear width between handrails'),shortLabel:tr('العرض الصافي','Clear width'),unit:tr('ملم','mm'),hint:<><bdi dir="ltr">950–1100</bdi> {tr('ملم','mm')}</>},
+    {key:'slope',label:tr('ميل المنحدر','Ramp slope'),shortLabel:tr('الميل','Slope'),unit:'%',hint:<bdi dir="ltr">4–6.25%</bdi>},
+    {key:'light',label:tr('الإضاءة','Illumination'),shortLabel:tr('الإضاءة','Lighting'),unit:tr('لوكس','lux'),hint:tr('100 لوكس على الأقل','Minimum 100 lux')}
   ] as const
   const exampleFinding=(c:typeof criteria[number])=>{
     if(c.status==='meets')return tr('القياس المدخل مستوفٍ للاشتراط.','The supplied measurement meets the requirement.')
@@ -630,40 +632,34 @@ function HowItWorks({switchLang,user}:{switchLang:()=>void,user:User|null}){
   return <div className="public-site how-page how-refined">
     <PublicHeader switchLang={switchLang}/>
     <main id="main-content">
-      <section className="how-intro">
-        <p className="public-section-label">{t('public.howLabel')}</p>
-        <h1>{t('public.howPageTitle')}</h1>
-        <p>{tr('من صورة وقياسات مدخلة إلى تقييم أولي لإمكانية الوصول وفق المعايير السعودية. يدعم الإصدار الحالي المنحدرات.','From an image and supplied measurements to a preliminary accessibility assessment against Saudi reference requirements. The current release supports ramps.')}</p>
-      </section>
-      <section className="how-process">
-        <h2>{tr('رحلة التقييم','The assessment journey')}</h2>
-        <div className="how-stages compact-stages">{stages.map(({Icon,title,desc})=><article className="compact-stage" key={title}><div className="compact-stage-icon"><Icon size={24} aria-hidden="true"/></div><h3>{title}</h3><p>{desc}</p></article>)}</div>
-      </section>
       <section className="how-demo">
-        <div className="how-example-heading"><div><p className="public-section-label">{tr('مثال من النظام','System example')}</p><h2>{tr('كيف يرى مُهيّأ عناصر الوصول؟','How does MUHAYYA see accessibility features?')}</h2><p>{tr('تعرّف على مراحل تحليل صورة منحدر باستخدام النموذج الحالي.','Explore the analysis of a ramp image using the current model.')}</p></div><span className="example-category"><AccessibilityIcon size={17}/>{tr('المنحدرات','Ramps')}</span></div>
+        <div className="how-example-heading"><div><h1>{tr('كيف يرى مُهيّأ عناصر الوصول؟','How does MUHAYYA see accessibility features?')}</h1><p>{tr('استكشف تحليل صورة منحدر وجرّب أثر القياسات على الجاهزية.','Explore a ramp analysis and try how measurements affect readiness.')}</p></div><span className="example-category"><AccessibilityIcon size={17}/>{tr('المنحدرات','Ramps')}</span></div>
         <div className="example-card">
           <div className="example-tabs" role="group" aria-label={tr('مراحل المثال','Example stages')}>
             {([['original',tr('الصورة الأصلية','Original image')],['detection',tr('الاكتشاف الذكي','AI detection')],['results',tr('المعايير والجاهزية','Criteria & readiness')]] as const).map(([key,label])=><button type="button" key={key} aria-pressed={view===key} onClick={()=>setView(key)}>{label}</button>)}
           </div>
           {view==='original'?<div className="example-original"><button type="button" aria-label={tr('تكبير الصورة الأصلية','Enlarge original image')} className="example-original-image" onClick={()=>setOriginalZoom(true)}><img src={image} alt={tr('الصورة الأصلية للمنحدر والدرابزين','Original ramp and handrail photograph')}/><span><Search size={17}/>{tr('تكبير','Enlarge')}</span></button><div><h3>{tr('الصورة المدخلة','Input photograph')}</h3><p>{tr('تُستخدم الصورة لاكتشاف المنحدر وخصائصه البصرية. وتُستكمل القياسات الفعلية اللازمة للتقييم من مدخلات المستخدم.','The visual model detects the ramp and visible features. Physical measurements required for the assessment are supplied by the user.')}</p><button className="secondary" onClick={()=>setView('detection')}>{tr('عرض الاكتشاف الذكي','View AI detection')}<ChevronRight size={17}/></button></div></div>
-          :view==='detection'?<div className="example-detection"><RampDetectionPreview detections={rampExample.detected_objects} sourceUrl={image} arabic={ar}/><p className="example-note">{tr('مخرجات فعلية من YOLO11n وOpenCV. الثقة لا تعني المطابقة للمعايير، وقياسات البكسل لا تمثل الأبعاد الفعلية أو ميل المنحدر.','Actual YOLO11n and OpenCV output. Detection confidence is not compliance; pixel measurements do not represent physical dimensions or ramp slope.')}</p></div>
+          :view==='detection'?<div className="example-detection"><RampDetectionPreview detections={rampExample.detected_objects} sourceUrl={image} arabic={ar}/><p className="example-note">{tr('مخرجات فعلية من YOLO11n وOpenCV. ثقة الاكتشاف ليست مطابقة للمعايير، والبكسل ليس قياسًا ميدانيًا.','Actual YOLO11n and OpenCV output. Detection confidence is not compliance; pixels are not physical measurements.')}</p></div>
           :<div className="example-results">
             <section className="example-simulation" aria-labelledby="example-simulation-title">
-              <div className="example-simulation-heading"><div><h3 id="example-simulation-title">{tr('جرّب التقييم بنفسك','Try the assessment yourself')}</h3><p>{tr('غيّر القياسات أو اترك أحدها فارغًا، ولاحظ أثرها في الجاهزية والتغطية.','Change the measurements or leave one blank, and see how readiness and coverage respond.')}</p></div><button className="secondary example-reset" type="button" onClick={()=>setExampleMeasurements(defaultExampleMeasurements)}><RefreshCw size={15}/>{tr('إعادة ضبط','Reset')}</button></div>
-              <div className="example-measurement-grid">{exampleFields.map(f=><label key={f.key} className="example-measurement-label" htmlFor={'example-'+f.key}><span>{f.label}</span><div className="unit-input"><input id={'example-'+f.key} type="number" inputMode="decimal" min="0" step="any" value={exampleMeasurements[f.key]} onChange={e=>changeExampleMeasurement(f.key,e.target.value)} aria-describedby={'example-hint-'+f.key} dir="ltr"/><span>{f.unit}</span></div><small id={'example-hint-'+f.key}>{f.hint}</small></label>)}</div>
-              <div className="example-simulation-footer"><p>{tr('قياسات افتراضية للتجربة وليست مستخرجة من الصورة أو محفوظة كتقييم.','Illustrative measurements only; not image-derived or saved as an assessment.')}</p><button type="button" className="example-scenario" onClick={()=>setExampleMeasurements({width:'800',slope:'8',light:'80'})}>{tr('جرّب مثالًا غير مستوفٍ','Try a non-compliant example')}<ChevronRight size={15}/></button></div>
+              <div className="example-simulation-heading"><div><h3 id="example-simulation-title">{tr('جرّب التقييم بنفسك','Try the assessment yourself')}</h3><p>{tr('غيّر القياسات أو اتركها فارغة.','Edit measurements or leave them blank.')}</p></div><div className="example-simulation-actions"><button type="button" className="secondary example-scenario" onClick={()=>setExampleMeasurements({width:'800',slope:'8',light:'80'})}>{tr('جرّب مثالًا غير مستوفٍ','Try a non-compliant example')}</button><button className="secondary example-reset" type="button" onClick={()=>setExampleMeasurements(defaultExampleMeasurements)}><RefreshCw size={15}/>{tr('إعادة ضبط','Reset')}</button></div></div>
+              <div className="example-measurement-grid">{exampleFields.map(f=><label key={f.key} className="example-measurement-label" htmlFor={'example-'+f.key}><span className="example-field-caption"><strong className="example-full-label">{f.label}</strong><strong className="example-short-label">{f.shortLabel}</strong><small id={'example-hint-'+f.key}>{f.hint}</small></span><div className="unit-input"><input id={'example-'+f.key} aria-label={f.label} type="number" inputMode="decimal" min="0" step="any" value={exampleMeasurements[f.key]} onChange={e=>changeExampleMeasurement(f.key,e.target.value)} aria-describedby={'example-hint-'+f.key} dir="ltr"/><span>{f.unit}</span></div></label>)}</div>
             </section>
             <div aria-live="polite" className="visually-hidden">{tr(`الجاهزية: ${readiness===null?'غير متاحة':readiness+'%'}، التغطية: ${coverage}%، مستوفٍ: ${meets}، غير مستوفٍ: ${failed}، يتطلب التحقق: ${pending}`,`Readiness: ${readiness===null?'not available':readiness+'%'}, coverage: ${coverage}%, meets: ${meets}, does not meet: ${failed}, requires verification: ${pending}`)}</div>
-            <div className="ramp-score-grid">
+            <div className="example-result-summary"><div className="example-overview"><div className="ramp-score-grid">
               {[[tr('جاهزية المعايير المقيّمة','Evaluated criteria readiness'),readiness,tr('من المعايير التي أمكن تقييمها','Of evaluated criteria')],[tr('تغطية المعايير','Assessment coverage'),coverage,tr(`${evaluated} من أصل ${criteria.length} معايير`,`${evaluated} of ${criteria.length} criteria evaluated`)]].map(([label,value,detail],i)=><div className="ramp-score-box" key={i}><span>{label}</span><strong dir="ltr">{value===null?'—':value+'%'}</strong><div className={'ramp-progress'+(i?' coverage':'')}><div style={{width:String(value??0)+'%'}}/></div><small>{detail}</small></div>)}
             </div>
-            <div className="ramp-status-grid">{[['meets',meets,t('common.meets')],['notMeet',failed,t('common.notMeet')],['verify',pending,t('common.verify')]].map(([cls,count,label])=><div key={cls}><strong>{count}</strong><span className={'status '+cls}>{label}</span></div>)}</div>
-            <h3>{tr('تفاصيل المعايير','Criterion findings')}</h3>
-            <div className="example-criteria">{criteria.map(c=><article key={c.identifier}><div className="example-criterion-title"><strong>{names[c.identifier]}</strong><CriterionStatus status={c.status}/></div><div className="example-criterion-values"><div><small>{tr('القياس المدخل','Supplied measurement')}</small><b>{c.measured_value===null?'—':c.measurement_unit==='%'?<bdi dir="ltr">{c.measured_value}%</bdi>:<><bdi dir="ltr">{Number(c.measured_value.toPrecision(12))}</bdi> {units[c.measurement_unit]}</>}</b></div><div><small>{tr('الاشتراط المرجعي','Reference requirement')}</small><b>{requirement(c.identifier)}</b></div></div>{c.status!=='meets'&&<p className={`example-finding ${c.status==='does_not_meet'?'finding-fail':'finding-verify'}`}>{exampleFinding(c)}</p>}<small className="example-standard">{tr('الدليل المبسط لمعايير الوصول الشامل، ص.','Simplified Universal Accessibility Guide, p.')} {c.identifier==='RAMP-SLOPE'?12:11}</small></article>)}</div>
-            <p className="example-note">{tr('نتيجة أولية للمعايير الثلاثة فقط، ولا تمثل اعتمادًا رسميًا لجاهزية المنشأة.','Preliminary results for the three selected criteria only; not a certification of facility accessibility.')}</p>
+            <div className="ramp-status-grid">{[['meets',meets,tr('مستوفٍ','Meets')],['notMeet',failed,tr('غير مستوفٍ','Does not meet')],['verify',pending,tr('يتطلب تحققًا','Verify')]].map(([cls,count,label])=><div key={cls}><strong>{count}</strong><span className={'status '+cls}>{label}</span></div>)}</div></div>
+            <div className="example-criteria-heading"><h3>{tr('تفاصيل المعايير','Criterion findings')}</h3><a href={GUIDE_URL} target="_blank" rel="noopener noreferrer">{tr('الدليل المرجعي','Reference guide')} <ChevronRight size={12}/></a></div>
+            <div className="example-criteria">{criteria.map(c=><article key={c.identifier}><div className="example-criterion-title"><strong>{names[c.identifier]}</strong><span className={'status example-criterion-status '+(c.status==='meets'?'meets':c.status==='does_not_meet'?'notMeet':'verify')} title={exampleFinding(c)}>{c.status==='meets'?tr('مستوفٍ','Meets'):c.status==='does_not_meet'?tr('غير مستوفٍ','Does not meet'):tr('يتطلب تحققًا','Verify')}</span></div><div className="example-criterion-values"><div><small>{tr('القياس','Measured')}</small><b>{c.measured_value===null?'—':c.measurement_unit==='%'?<bdi dir="ltr">{c.measured_value}%</bdi>:<><bdi dir="ltr">{Number(c.measured_value.toPrecision(12))}</bdi> {units[c.measurement_unit]}</>}</b></div><div><small>{tr('الاشتراط','Requirement')}</small><b>{requirement(c.identifier)}</b></div></div>{c.status!=='meets'&&<p className={`example-finding ${c.status==='does_not_meet'?'finding-fail':'finding-verify'}`}>{exampleFinding(c)}</p>}<small className="example-standard">{tr('الدليل المرجعي، ص.','Reference guide, p.')} {c.identifier==='RAMP-SLOPE'?12:11}</small></article>)}</div>
+            </div><p className="example-note">{tr('قياسات افتراضية غير مستخرجة من الصورة ولا تُحفظ. النتيجة أولية للمعايير الثلاثة وفق الدليل المبسط لمعايير الوصول الشامل، وليست اعتمادًا رسميًا.','Hypothetical inputs, not image-derived or saved. Preliminary results for three criteria from the Simplified Universal Accessibility Guide, not official certification.')}</p>
           </div>}
         </div>
         {originalZoom&&<PresentationDialog wide title={tr('الصورة الأصلية','Original photograph')} closeLabel={tr('إغلاق','Close')} onClose={()=>setOriginalZoom(false)}><img className="dialog-original-image" src={image} alt={tr('المنحدر','Ramp')}/></PresentationDialog>}
+      </section>
+      <section className="how-process">
+        <h2>{tr('رحلة التقييم','The assessment journey')}</h2>
+        <div className="how-stages compact-stages">{stages.map(({Icon,title,desc})=><article className="compact-stage" key={title}><div className="compact-stage-icon"><Icon size={24} aria-hidden="true"/></div><h3>{title}</h3><p>{desc}</p></article>)}</div>
       </section>
       <section className="how-details-compact">
         <details><summary>{tr('التقنيات المستخدمة','Technology used')}</summary><p>{tr('نموذج YOLO11n لاكتشاف المنحدرات، وOpenCV لتحليل الحواف في الصورة، ومحرك قواعد لمقارنة القياسات المدخلة بالاشتراطات المرجعية.','YOLO11n detects ramps; OpenCV analyzes image-space edges; a rule-based engine compares supplied measurements with reference requirements.')}</p></details>
@@ -744,7 +740,7 @@ function Dashboard({user,facility}:{user:User,facility:Facility}){
         </section>
         <section className="card latest-result">
           <div className="card-head"><h2>{t('dashboard.latest')}</h2></div>
-          {latest?<><div className="latest-layout">{latest.image_id?<div className="latest-thumb"><ImagePreview id={latest.image_id} alt={latest.facility_name}/></div>:<div className="latest-thumb latest-placeholder"><Building2 size={28}/></div>}<div><span className="latest-category">{latest.categories.map((c:string)=>t(`categories.${c}`)).join(' · ')}</span><strong><bdi>{assessmentName(latest,t)}</bdi></strong><small>{latest.facility_name} · {displayDate(latest.assessment_date,i18n.language)}</small><Status status={latest.status}/></div></div>{latest.readiness_score!==null&&latest.readiness_score!==undefined&&<div className="latest-score"><span>{i18n.language==='ar'?'جاهزية المعايير المقيّمة':'Readiness of evaluated criteria'}</span><strong dir="ltr">{latest.readiness_score}%</strong></div>}<button className="secondary full-report" onClick={()=>navigate(`/assessment/${latest.id}`)}>{t('dashboard.viewReport')}<ChevronRight size={16}/></button></>:<div className="latest-empty"><div className="empty-art"><ClipboardCheck size={26}/></div><strong>{t('dashboard.noResult')}</strong><p>{t('dashboard.noResultText')}</p></div>}
+          {latest?<><div className="latest-layout">{latest.image_id?<div className="latest-thumb"><ImagePreview id={latest.image_id} alt={latest.facility_name}/></div>:<div className="latest-thumb latest-placeholder"><Building2 size={28}/></div>}<div><span className="latest-category">{latest.categories.map((c:string)=>t(`categories.${c}`)).join(' · ')}</span><strong><bdi>{assessmentName(latest,t)}</bdi></strong><small>{latest.facility_name} · {displayDate(latest.assessment_date,i18n.language)}</small><Status status={latest.status}/></div></div>{latest.readiness_score!==null&&latest.readiness_score!==undefined&&<div className="latest-score"><span>{i18n.language==='ar'?'جاهزية المعايير المقيّمة':'Readiness of evaluated criteria'}</span><strong dir="ltr">{latest.readiness_score}%</strong></div>}{typeof latest.assessment_coverage==='number'&&<div className="latest-coverage"><span>{i18n.language==='ar'?'تغطية المعايير':'Assessment coverage'}</span><strong dir="ltr">{latest.assessment_coverage}%</strong></div>}<button className="secondary full-report" onClick={()=>navigate(`/assessment/${latest.id}`)}>{t('dashboard.viewReport')}<ChevronRight size={16}/></button></>:<div className="latest-empty"><div className="empty-art"><ClipboardCheck size={26}/></div><strong>{t('dashboard.noResult')}</strong><p>{t('dashboard.noResultText')}</p></div>}
         </section>
       </div>
       <section className="card registered-facility-card">
@@ -769,17 +765,21 @@ const categoryKeys=['parking','ramps','entrances','elevators'] as const
 const workflowSteps=(t:TFunction)=>[t('assessment.stepInfo'),t('assessment.stepCategories'),t('assessment.images'),t('assessment.measurements'),t('analysis.title')]
 
 type WorkflowForm={name:string,facility:string,type:string,location:string,date:string,notes:string}
+type SavedDraftInputs={step:number,form:WorkflowForm,measurements:Record<string,string>}
+type EarlyDraftInputs={step:number,form:WorkflowForm,selected:string[]}
 type WorkflowSnapshot={step:number,assessmentId:number|null,originalAssessmentId:number|null,reassessmentSource:Assessment|null,savedName:string|null,savedDate:string,legacyName:string,form:WorkflowForm,selected:string[],savedSelected:string[],files:AssessmentImage[],measurements:Record<string,string>}
 
 function NewAssessment(){
   const {t,i18n}=useTranslation();const navigate=useNavigate()
   const location=useLocation()
   const [initial]=useState<WorkflowSnapshot|null>(()=>{
-    if(!location.state?.restoreAssessment)return null
-    const stored=sessionStorage.getItem('muhayya-assessment-return')
-    if(!stored)return null
-    try{return JSON.parse(stored) as WorkflowSnapshot}
-    catch(error){console.error('Unable to restore assessment form',error);return null}
+    if(location.state?.restoreAssessment){
+      const stored=sessionStorage.getItem('muhayya-assessment-return')
+      if(stored){try{return JSON.parse(stored) as WorkflowSnapshot}catch{return null}}
+    }
+    if(location.search)return null
+    const early=readLocal<EarlyDraftInputs|null>('draft-start',null)
+    return early?{step:early.step===2?2:1,assessmentId:null,originalAssessmentId:null,reassessmentSource:null,savedName:null,savedDate:'',legacyName:'',form:early.form,selected:early.selected,savedSelected:[],files:[],measurements:{}}:null
   })
   const restored=useRef(Boolean(initial))
   const [searchParams]=useSearchParams()
@@ -800,6 +800,11 @@ function NewAssessment(){
   const [savedSelected,setSavedSelected]=useState<string[]>(initial?.savedSelected??[])
   const [measurements,setMeasurements]=useState<Record<string,string>>(initial?.measurements??{});const [error,setError]=useState('')
   const [busy,setBusy]=useState(false);const [analysisAvailable,setAnalysisAvailable]=useState<boolean|null>(null)
+  const [progress,setProgress]=useState<AnalysisProgress|null>(null)
+  const [draftReady,setDraftReady]=useState(!searchParams.get('resume')&&!searchParams.get('reassess')||Boolean(initial))
+  const [draftSave,setDraftSave]=useState<'saved'|'error'|null>(null)
+  const [resetEarly,setResetEarly]=useState(false)
+  const active=useRef(true);useEffect(()=>{active.current=true;return()=>{active.current=false}},[])
   useEffect(()=>{api('/facilities/me').then(f=>{setRegisteredFacility(f);if(f)setForm(v=>({...v,facility:f.name,type:f.facility_type,location:f.location||''}))}).catch(()=>setRegisteredFacility(null))},[])
   useEffect(()=>{
     if(restored.current){sessionStorage.removeItem('muhayya-assessment-return');restored.current=false;return}
@@ -811,6 +816,8 @@ function NewAssessment(){
     Promise.all([api(`/assessments/${targetId}`),api(`/assessments/${targetId}/images`)])
       .then(([assessment,images])=>{
         if(resumeId){
+          if(assessment.status!=='draft'){navigate(`/assessment/${assessment.id}`,{replace:true});return}
+          setOriginalAssessmentId(assessment.original_assessment_id??null)
           const fallback=t('dashboard.assessmentLabel',{id:assessmentReference(assessment.id)})
           setAssessmentId(Number(resumeId));setSavedName(assessment.assessment_name);setLegacyName(fallback)
           setSavedDate(assessment.assessment_date)
@@ -824,9 +831,23 @@ function NewAssessment(){
         setMeasurements(assessment.measurements||{})
         setFiles(resumeId?images:[])
         setStep(resumeId?assessment.workflow_step||3:1)
+        const saved=resumeId?readLocal<SavedDraftInputs|null>('draft-inputs-'+resumeId,null):null
+        if(saved){setForm(v=>({...v,name:saved.form.name,date:saved.form.date,notes:saved.form.notes}));setMeasurements(saved.measurements);setStep(Math.max(1,Math.min(5,saved.step)))}
+        setDraftReady(true)
       })
       .catch(()=>setError(i18n.language==='ar'?'تعذر استئناف المسودة':'Unable to resume the draft'))
   },[searchParams])
+  useEffect(()=>{
+    if(!draftReady||busy)return
+    try{
+      if(assessmentId)writeLocal('draft-inputs-'+assessmentId,{step,form,measurements} satisfies SavedDraftInputs)
+      else if(!searchParams.get('resume')&&!searchParams.get('reassess')){
+        if(!form.name.trim()&&!form.notes.trim()&&!selected.length&&step===1){removeLocal('draft-start');setDraftSave(null);return}
+        writeLocal('draft-start',{step,form,selected} satisfies EarlyDraftInputs)
+      }else return
+      setDraftSave('saved')
+    }catch{setDraftSave('error')}
+  },[assessmentId,step,form,measurements,selected,draftReady,busy,searchParams])
   const input=useRef<HTMLInputElement>(null)
   const nameInput=useRef<HTMLInputElement>(null)
   const steps=workflowSteps(t)
@@ -867,34 +888,45 @@ function NewAssessment(){
         setSavedName(r.assessment_name);setSavedDate(form.date);setSavedSelected(selected);setStep(3)
       }else{
         const r=await api('/assessments',{method:'POST',body:JSON.stringify({assessment_name:form.name.trim(),facility_name:facility.name,facility_type:facility.facility_type,location:facility.location,assessment_date:form.date,notes:form.notes,categories:selected,measurements,original_assessment_id:originalAssessmentId})})
-        setAssessmentId(r.id);setSavedName(r.assessment_name);setSavedDate(form.date);setSavedSelected(selected);setStep(3)
+        setAssessmentId(r.id);setSavedName(r.assessment_name);setSavedDate(form.date);setSavedSelected(selected);setStep(3);removeLocal('draft-start');setDraftReady(false);navigate(`/new?resume=${r.id}`,{replace:true})
       }
     }catch(e){setError(e instanceof Error?e.message:'Unable to create assessment')}
     finally{setBusy(false)}
   }
   const addFiles=async(list:FileList|null)=>{
-    if(!list||!assessmentId)return
+    if(!list||!assessmentId||busy)return
     setBusy(true);setError('')
     const fd=new FormData()
     for(const file of Array.from(list)){if(!['image/jpeg','image/png'].includes(file.type)){setError(i18n.language==='ar'?'يرجى اختيار ملفات JPG أو PNG فقط':'Only JPG and PNG files are supported');continue}fd.append('files',file)}
     fd.append('category',selected[0]||'ramps');fd.append('note','')
     try{if(Array.from(fd.entries()).some(x=>x[0]==='files')){const r=await api(`/assessments/${assessmentId}/images`,{method:'POST',body:fd});setFiles(v=>[...v,...r])}}catch(e){setError(e instanceof Error?e.message:'Upload failed')}
-    finally{setBusy(false)}
+    finally{setBusy(false);if(input.current)input.current.value=''}
   }
   const savePhotoStep=async()=>{if(!assessmentId)return;setBusy(true);setError('');try{await api(`/assessments/${assessmentId}`,{method:'PATCH',body:JSON.stringify({workflow_step:4})});setStep(4)}catch(e){setError(e instanceof Error?e.message:t('common.actionError'))}finally{setBusy(false)}}
-  const saveMeasurements=async()=>{if(!assessmentId)return;setBusy(true);setError('');try{await api(`/assessments/${assessmentId}`,{method:'PATCH',body:JSON.stringify({measurements,workflow_step:5})});setStep(5)}catch(e){setError(e instanceof Error?e.message:t('common.actionError'))}finally{setBusy(false)}}
+  const saveMeasurements=async()=>{if(!assessmentId)return;if(selected[0]==='ramps'&&validateMeasurements(measurements).invalid.length){setError(i18n.language==='ar'?'صححي القياسات غير الصالحة أولًا.':'Correct invalid measurements first.');return}setBusy(true);setError('');try{await api(`/assessments/${assessmentId}`,{method:'PATCH',body:JSON.stringify({measurements,workflow_step:5})});setStep(5)}catch(e){setError(e instanceof Error?e.message:t('common.actionError'))}finally{setBusy(false)}}
   const editFacility=()=>{
     const snapshot:WorkflowSnapshot={step,assessmentId,originalAssessmentId,reassessmentSource,savedName,savedDate,legacyName,form,selected,savedSelected,files,measurements}
     try{sessionStorage.setItem('muhayya-assessment-return',JSON.stringify(snapshot));navigate('/facility',{state:{assessmentReturn:location.pathname+location.search}})}
     catch{setError(t('common.actionError'))}
   }
-  const runAnalysis=async()=>{if(!assessmentId)return;if(!analysisAvailable){setError(t('analysis.unavailable'));return}setBusy(true);setError('');try{await api(`/assessments/${assessmentId}/analyze`,{method:'POST',body:'{}'});navigate(`/assessment/${assessmentId}`)}catch(e){const message=e instanceof Error?e.message:'';if(message.toLowerCase().includes('currently unavailable')){setAnalysisAvailable(false);setError(t('analysis.unavailable'))}else setError(message||t('common.actionError'))}finally{setBusy(false)}}
+  const runAnalysis=async()=>{
+    if(!assessmentId)return
+    if(!analysisAvailable){setError(t('analysis.unavailable'));return}
+    setBusy(true);setError('');setProgress({phase:'loading',completed:0,total:files.length})
+    try{
+      await api(`/assessments/${assessmentId}/analyze`,{method:'POST',body:'{}'},p=>{if(active.current)setProgress(p)})
+      removeLocal('draft-inputs-'+assessmentId)
+      if(active.current){setDraftReady(false);navigate(`/assessment/${assessmentId}`)}
+    }catch(e){if(active.current){const message=e instanceof Error?e.message:'';if(message.toLowerCase().includes('currently unavailable')){setAnalysisAvailable(false);setError(t('analysis.unavailable'))}else setError(message||t('common.actionError'))}}
+    finally{if(active.current){setProgress(null);setBusy(false)}}
+  }
+
   const [deleteImageId,setDeleteImageId]=useState<number|null>(null)
   const removeImage=async(id:number)=>{setDeleteImageId(null);try{await api(`/images/${id}`,{method:'DELETE'});setFiles(v=>v.filter(f=>f.id!==id))}catch{setError(t('common.actionError'))}}
 
-  return <>{deleteImageId!==null&&<ConfirmDialog ar={i18n.language==='ar'} title={i18n.language==='ar'?'حذف الصورة؟':'Delete image?'} description={i18n.language==='ar'?'ستُحذف هذه الصورة من التقييم.':'This image will be removed from the assessment.'} onCancel={()=>setDeleteImageId(null)} onConfirm={()=>removeImage(deleteImageId)}/>}
+  return <>{resetEarly&&<ConfirmDialog ar={i18n.language==='ar'} title={i18n.language==='ar'?'مسح مدخلات المسودة؟':'Clear pending draft?'} description={i18n.language==='ar'?'سيتم مسح الاسم والملاحظات والفئة غير المحفوظة كتقييم.':'Pending name, notes and category will be cleared.'} onCancel={()=>setResetEarly(false)} onConfirm={()=>{setResetEarly(false);removeLocal('draft-start');setForm(f=>({...f,name:'',notes:''}));setSelected([]);setStep(1);setDraftSave(null)}}/>}{deleteImageId!==null&&<ConfirmDialog ar={i18n.language==='ar'} title={i18n.language==='ar'?'حذف الصورة؟':'Delete image?'} description={i18n.language==='ar'?'ستُحذف هذه الصورة من التقييم.':'This image will be removed from the assessment.'} onCancel={()=>setDeleteImageId(null)} onConfirm={()=>removeImage(deleteImageId)}/>}
     <PageHead title={t('assessment.title')} subtitle={t('dashboard.subtitle')}/>
-    <div className="assessment-workspace"><main className="workspace-main"><div className="workflow-progress" aria-label={i18n.language==='ar'?'خطوات التقييم':'Assessment steps'}>{steps.map((label,i)=><button key={label} aria-current={step===i+1?'step':undefined} className={step===i+1?'active':step>i+1?'complete':''} onClick={()=>i+1<step&&setStep(i+1)}><span>{step>i+1?<Check size={14}/>:i+1}</span><b>{label}</b></button>)}</div>
+    <div className="assessment-workspace"><main className="workspace-main"><div className="workflow-progress" aria-label={i18n.language==='ar'?'خطوات التقييم':'Assessment steps'}>{steps.map((label,i)=><button key={label} aria-current={step===i+1?'step':undefined} className={step===i+1?'active':step>i+1?'complete':''} disabled={busy} onClick={()=>i+1<step&&setStep(i+1)}><span>{step>i+1?<Check size={14}/>:i+1}</span><b>{label}</b></button>)}</div>
       <section className="card workspace-card">
         {step===1&&<div><div className="section-heading"><p className="eyebrow">01</p><h2>{t('assessment.stepInfo')}</h2><p>{i18n.language==='ar'?'بيانات المنشأة المسجلة تظهر تلقائياً':'Your registered facility information is loaded automatically.'}</p></div>
           {reassessmentSource&&<p className="assessment-origin">{t('assessment.reassessmentOf')}: <bdi>{assessmentName(reassessmentSource,t)}</bdi> · {t('dashboard.assessmentLabel',{id:assessmentReference(reassessmentSource.id)})}</p>}
@@ -918,17 +950,19 @@ function NewAssessment(){
     </small>}<span>{t(`categories.${key}Description`)}</span></div><span className="category-check">{selected.includes(key)&&<Check size={15}/>}</span></button>})}</div></div>}
         {step===3&&<div><div className="section-heading"><p className="eyebrow">03</p><h2>{t('assessment.images')}</h2><p>{t('assessment.uploadText')}</p></div>
           {selected[0]&&<section className="photography-guidance" aria-labelledby="photography-guidance-title"><h3>{t('assessment.photoHeading')}</h3><h4 id="photography-guidance-title">{guidance[selected[0]].title}</h4><ul>{guidance[selected[0]].items.map(item=><li key={item}>{item}</li>)}</ul><p className="guidance-privacy">{i18n.language==='ar'?'تجنّب تصوير الأشخاص أو لوحات المركبات أو الوثائق الشخصية.':'Avoid identifiable people, vehicle plates, and private documents.'}</p></section>}
-          <div className="dropzone" onDragOver={e=>e.preventDefault()} onDrop={e=>{e.preventDefault();addFiles(e.dataTransfer.files)}}><div className="upload-icon"><UploadCloud size={28}/></div><h3>{t('assessment.uploadTitle')}</h3><p>{t('assessment.uploadText')} · JPG, JPEG, PNG · {i18n.language==='ar'?'حتى 10 ميجابايت':'Up to 10 MB'}</p><button type="button" className="secondary" onClick={()=>input.current?.click()}><Plus size={16}/>{t('assessment.browse')}</button><input ref={input} hidden aria-label={t('assessment.browse')} type="file" accept=".jpg,.jpeg,.png,image/jpeg,image/png" multiple onChange={e=>addFiles(e.target.files)}/></div>{files.length>0&&<div className="image-grid">{files.map(f=><div className="image-thumb" key={f.id}><ImagePreview id={f.id} alt={f.filename}/><button type="button" aria-label={i18n.language==='ar'?`إزالة ${f.filename}`:`Remove ${f.filename}`} onClick={()=>setDeleteImageId(f.id)}><X size={15}/></button><span>{f.filename}</span></div>)}</div>}</div>}
-        {step===4&&<MeasurementStep category={selected[0]||'ramps'} values={measurements} setValues={setMeasurements}/>}
-        {step===5&&<div className="run-step"><div className="run-symbol"><ClipboardCheck size={34}/></div><h2>{t('analysis.title')}</h2><p>{t('analysis.readyText')}</p><div className={`analysis-availability ${analysisAvailable?'available':'unavailable'}`} role="status" aria-live="polite">{analysisAvailable===null?t('analysis.checking'):analysisAvailable?t('analysis.available'):t('analysis.unavailable')}</div><button type="button" className="text-btn" onClick={refreshAnalysisAvailability}>{t('analysis.checkAgain')}</button><div className="run-summary"><span><b><bdi>{form.name}</bdi></b><small>{form.facility} · {selected.map(c=>t(`categories.${c}`)).join('، ')}</small></span><span><b>{files.length}</b><small>{i18n.language==='ar'?'صورة مرفوعة':'uploaded photos'}</small></span></div></div>}
+          <div className="dropzone" onDragOver={e=>e.preventDefault()} onDrop={e=>{e.preventDefault();addFiles(e.dataTransfer.files)}}><div className="upload-icon"><UploadCloud size={28}/></div><h3>{t('assessment.uploadTitle')}</h3><p>{t('assessment.uploadText')} · JPG, JPEG, PNG · {i18n.language==='ar'?'حتى 10 ميجابايت':'Up to 10 MB'}</p><button type="button" className="secondary" disabled={busy} onClick={()=>input.current?.click()}><Plus size={16}/>{t('assessment.browse')}</button><input ref={input} hidden aria-label={t('assessment.browse')} type="file" accept=".jpg,.jpeg,.png,image/jpeg,image/png" disabled={busy} multiple onChange={e=>addFiles(e.target.files)}/></div>{files.length>0&&<div className="image-grid">{files.map(f=><div className="image-thumb" key={f.id}><ImagePreview id={f.id} alt={f.filename}/><button type="button" aria-label={i18n.language==='ar'?`إزالة ${f.filename}`:`Remove ${f.filename}`} disabled={busy} onClick={()=>setDeleteImageId(f.id)}><X size={15}/></button><span>{f.filename}</span><PhotoQualityIndicator quality={f.quality} ar={i18n.language==='ar'}/></div>)}</div>}{files.some(f=>f.quality?.warnings.length)&&<p className="insight-footnote">{i18n.language==='ar'?'تنبيهات جودة تقريبية من فحص الصورة، لا تمنع التقييم ولا تغيّر درجة الجاهزية.':'Advisory checks only; quality warnings do not block analysis or change readiness.'}</p>}</div>}
+        {step===4&&<MeasurementStep category={selected[0]||'ramps'} values={measurements} setValues={setMeasurements} multiple={files.length!==1}/>}
+        {step===5&&<div className="run-step"><div className="run-symbol"><ClipboardCheck size={34}/></div><h2>{t('analysis.title')}</h2><p>{t('analysis.readyText')}</p><div className={`analysis-availability ${analysisAvailable?'available':'unavailable'}`} role="status" aria-live="polite">{analysisAvailable===null?t('analysis.checking'):analysisAvailable?t('analysis.available'):t('analysis.unavailable')}</div><button type="button" className="text-btn" disabled={busy} onClick={refreshAnalysisAvailability}>{t('analysis.checkAgain')}</button><div className="run-summary"><span><b><bdi>{form.name}</bdi></b><small>{form.facility} · {selected.map(c=>t(`categories.${c}`)).join('، ')}</small></span><span><b>{files.length}</b><small>{i18n.language==='ar'?'صورة مرفوعة':'uploaded photos'}</small></span></div></div>}
+        {step===5&&progress&&<AnalysisProgressPanel progress={progress} ar={i18n.language==='ar'}/>}
         {error&&<div className="form-error" role="alert">{error}</div>}
-        <div className="workflow-actions">{step>1&&<button className="secondary" onClick={()=>setStep(step-1)}>{t('common.previous')}</button>}<span/>{step===5&&analysisAvailable&&busy&&<p role="status" aria-live="polite">{t('analysis.processing')}</p>}<button className="primary" disabled={busy||(step===1&&!facility)||(step===2&&!selected.length)||(step===3&&!assessmentId)||(step===5&&(!files.length||!analysisAvailable))} onClick={()=>{if(step===1)nextFromInfo();else if(step===2)createAssessment();else if(step===3)savePhotoStep();else if(step===4)saveMeasurements();else runAnalysis()}}>{step===5?busy?t('analysis.processing'):t('analysis.analyze'):t('common.next')}</button></div>
+        {(assessmentId||draftSave)&&<div className="draft-save-state" role="status">{draftSave==='error'?<><AlertTriangle size={15}/>{i18n.language==='ar'?'تعذر حفظ التغييرات محليًا':'Unable to save local changes'}</>:draftSave==='saved'?<><CheckCircle2 size={15}/>{i18n.language==='ar'?'تم حفظ مدخلات المسودة محليًا · تنتهي مع جلسة العرض خلال 24 ساعة':'Draft inputs saved locally · expire with the 24-hour demo session'}</>:null}{!assessmentId&&!searchParams.get('reassess')&&draftSave==='saved'&&<button type="button" className="text-btn draft-reset" disabled={busy} onClick={()=>setResetEarly(true)}>{i18n.language==='ar'?'مسح المدخلات':'Clear inputs'}</button>}</div>}
+        <div className="workflow-actions">{step>1&&<button className="secondary" disabled={busy} onClick={()=>setStep(step-1)}>{t('common.previous')}</button>}<span/>{step===5&&analysisAvailable&&busy&&<p role="status" aria-live="polite">{t('analysis.processing')}</p>}<button className="primary" disabled={busy||(step===1&&!facility)||(step===2&&!selected.length)||(step===3&&!assessmentId)||(step===4&&selected[0]==='ramps'&&validateMeasurements(measurements).invalid.length>0)||(step===5&&(!files.length||!analysisAvailable))} onClick={()=>{if(step===1)nextFromInfo();else if(step===2)createAssessment();else if(step===3)savePhotoStep();else if(step===4)saveMeasurements();else runAnalysis()}}>{step===5?busy?t('analysis.processing'):t('analysis.analyze'):t('common.next')}</button></div>
       </section>
     </main><aside className="assessment-summary"><div className="summary-head"><span>{i18n.language==='ar'?'ملخص التقييم':'Assessment summary'}</span><b>{step}/5</b></div><div className="summary-facility"><div className="facility-mark"><Building2 size={18}/></div><div><b><bdi>{facility?.name||'—'}</bdi></b><small>{facility?`${facilityType(facility,t)} · ${t('facility.makkahCity')}`:t('assessment.facilityType')}</small></div></div><div className="summary-list"><p><span>{t('assessment.name')}</span><b><bdi>{assessmentId?(savedName||legacyName||'—'):'—'}</bdi></b></p><p><span>{t('assessment.date')}</span><b>{savedDate?displayDate(savedDate,i18n.language):'—'}</b></p><p><span>{i18n.language==='ar'?'الفئات المختارة':'Selected categories'}</span><b>{savedSelected.length}</b></p><p><span>{t('assessment.images')}</span><b>{files.length}</b></p></div><div className="summary-categories"><b>{i18n.language==='ar'?'الفئات المختارة':'Selected categories'}</b>{savedSelected.length?savedSelected.map(c=><span key={c}><Check size={13}/>{t(`categories.${c}`)}</span>):<small>{i18n.language==='ar'?'لم يتم الاختيار بعد':'Not selected yet'}</small>}</div></aside></div>
   </>
 }
 
-function MeasurementStep({category,values,setValues}:{category:string,values:Record<string,string>,setValues:(v:Record<string,string>)=>void}){
+function MeasurementStep({category,values,setValues,multiple}:{category:string,values:Record<string,string>,setValues:(v:Record<string,string>)=>void,multiple:boolean}){
   const {i18n,t}=useTranslation();const fields:Record<string,{key:string,label:string,unit:string}[]>={
     parking:[{key:'parking_width',label:i18n.language==='ar'?'عرض مكان الوقوف':'Parking bay width',unit:'cm'},{key:'parking_route_width',label:i18n.language==='ar'?'عرض مسار الوصول':'Access route width',unit:'cm'}],
     ramps:[
@@ -947,7 +981,7 @@ function MeasurementStep({category,values,setValues}:{category:string,values:Rec
     else delete next[`${key}_source`]
     setValues(next)
   }
-  return <div><div className="section-heading"><p className="eyebrow">04</p><h2>{t('assessment.measurements')}</h2><p>{t('assessment.measurementGuidance')}</p></div>{category==='ramps'&&<div className="card" style={{padding:16,marginBottom:16}}><p>{i18n.language==='ar'?'جميع القياسات اختيارية. أدخل القياسات الميدانية لمنحدر واحد فقط. يمكن حساب الميل من الارتفاع الرأسي والطول الأفقي، أو إدخاله مباشرة.':'All measurements are optional. Enter on-site measurements for one ramp only. Slope can be calculated from vertical rise and horizontal run, or entered directly.'}</p></div>}<div className="measurement-grid">{(fields[category]||fields.ramps).map(field=><label key={field.key}>{field.label}<div className="unit-input"><input type="number" min="0" step="any" value={field.unit==='mm'&&values[field.key]?String(Number((Number(values[field.key])*10).toPrecision(12))):values[field.key]||''} onChange={e=>updateValue(field.key,e.target.value)} aria-describedby={`${field.key}-source`}/><span>{i18n.language==='ar'?({'mm':'ملم','cm':'سم','lux':'لوكس','%':'%'} as Record<string,string>)[field.unit]||field.unit:field.unit}</span></div><small id={`${field.key}-source`}>{values[field.key]?i18n.language==='ar'?'مصدر القياس: إدخال المستخدم':'Source: user-provided':i18n.language==='ar'?'لم يُدخل':'Not entered'}</small></label>)}</div></div>
+  return <div><div className="section-heading"><p className="eyebrow">04</p><h2>{t('assessment.measurements')}</h2><p>{t('assessment.measurementGuidance')}</p></div>{category==='ramps'&&<div className="card" style={{padding:16,marginBottom:16}}><p>{i18n.language==='ar'?'جميع القياسات اختيارية. أدخل القياسات الميدانية لمنحدر واحد فقط. يمكن حساب الميل من الارتفاع الرأسي والطول الأفقي، أو إدخاله مباشرة.':'All measurements are optional. Enter on-site measurements for one ramp only. Slope can be calculated from vertical rise and horizontal run, or entered directly.'}</p></div>}<div className="measurement-grid">{(fields[category]||fields.ramps).map(field=><label key={field.key}>{field.label}<div className="unit-input"><input type="number" min="0" step="any" value={inputValue(field.key,values)} aria-invalid={category==='ramps'&&validateMeasurements(values).invalid.includes(field.key)} inputMode="decimal" dir="ltr" onChange={e=>updateValue(field.key,e.target.value)} aria-describedby={`${field.key}-source`}/><span>{i18n.language==='ar'?({'mm':'ملم','cm':'سم','lux':'لوكس','%':'%'} as Record<string,string>)[field.unit]||field.unit:field.unit}</span></div><small id={`${field.key}-source`}>{values[field.key]?i18n.language==='ar'?'مصدر القياس: إدخال المستخدم':'Source: user-provided':i18n.language==='ar'?'لم يُدخل':'Not entered'}</small></label>)}</div>{category==='ramps'&&<MeasurementValidation ar={i18n.language==='ar'} values={values} multiple={multiple}/>}</div>
 }
 
 function AssessmentNameEditor({assessment,onSaved,onCancel}:{assessment:Assessment,onSaved:(name:string)=>void,onCancel:()=>void}){
@@ -1382,6 +1416,16 @@ function RampDetectionPreview({id,sourceUrl,detections,arabic}:{
 
 function AssessmentPage(){
   const {t,i18n}=useTranslation();const {id}=useParams();const navigate=useNavigate();const [assessment,setAssessment]=useState<any|null>(null);const [images,setImages]=useState<AssessmentImage[]>([]);const [results,setResults]=useState<any[]>([]);const [measurements,setMeasurements]=useState<any[]>([]);const [tab,setTab]=useState<'images'|'results'>('images');const [loadError,setLoadError]=useState('');const [renaming,setRenaming]=useState(false)
+  const [previous,setPrevious]=useState<{assessment:Assessment,results:InsightResult[]}|null>(null)
+  const [comparisonError,setComparisonError]=useState(false)
+  useEffect(()=>{
+    setPrevious(null);setComparisonError(false)
+    const previousId=assessment?.original_assessment_id
+    if(!previousId||!assessment?.id||previousId===assessment.id)return
+    let live=true
+    Promise.all([api(`/assessments/${previousId}`),api(`/assessments/${previousId}/results`)]).then(([a,r])=>{if(!live)return;if(a.facility_name!==assessment.facility_name||!a.categories?.includes('ramps')||!assessment.categories?.includes('ramps')){setComparisonError(true);return}setPrevious({assessment:a,results:r})}).catch(()=>{if(live)setComparisonError(true)})
+    return()=>{live=false}
+  },[assessment?.id,assessment?.original_assessment_id])
   useEffect(()=>{
     if(!id)return
     Promise.all([api(`/assessments/${id}`),api(`/assessments/${id}/images`),api(`/assessments/${id}/results`),api(`/assessments/${id}/measurements`)]).then(([a,imgs,analysis,records])=>{setAssessment(a);setImages(imgs);setResults(analysis);setMeasurements(records);setTab(analysis.length?'results':'images')}).catch(()=>setLoadError(t('common.loadError')))
@@ -1402,6 +1446,7 @@ function AssessmentPage(){
   const resultTranslations:Record<string,string> = {"950–1100 mm between handrails": "950–1100 ملم بين الدرابزين", "Minimum 100 lux": "100 لوكس على الأقل", "The provided measurement meets the requirement.": "القياس المدخل مستوفٍ للاشتراط المرجعي.", "The provided measurement does not meet the requirement.": "القياس المدخل غير مستوفٍ للاشتراط المرجعي.", "On-site verification is required.": "يتطلب المعيار التحقق الميداني.", "Verify the clear width between handrails.": "التحقق من العرض الصافي بين الدرابزين.", "Resolve conflicting slope measurements.": "مراجعة التعارض بين قياسات الميل.", "Verify the ramp slope on-site.": "التحقق ميدانيًا من ميل المنحدر.", "Measure and verify illumination on-site.": "قياس مستوى الإضاءة والتحقق منه ميدانيًا.","950–1100 mm": "950–1100 ملم بين الدرابزين", "At least 100 lux": "100 لوكس على الأقل", "4–6.25%": "4–6.25%", "Simplified Universal Accessibility Guide, p. 11": "الدليل المبسط لإمكانية الوصول، ص. 11", "Simplified Universal Accessibility Guide, p. 12": "الدليل المبسط لإمكانية الوصول، ص. 12", "Reliable on-site measurement is required.": "يتطلّب تقييم هذا المعيار قياسًا ميدانيًا موثوقًا.", "The supplied measurement meets the selected requirement.": "القياس المدخل يستوفي الاشتراط المحدد.", "The supplied measurement does not meet the selected requirement.": "القياس المدخل لا يستوفي الاشتراط المحدد.", "Verify ramp width on-site.": "قياس العرض الصافي بين الدرابزين ميدانيًا.", "Verify ramp slope on-site.": "قياس ميل المنحدر ميدانيًا.", "Verify illumination on-site.": "قياس مستوى الإضاءة ميدانيًا.", "Review and adjust the clear width between handrails.": "مراجعة العرض الصافي بين الدرابزين وتعديله وفق الاشتراط المرجعي.", "Review the ramp design and adjust its slope with a qualified specialist.": "مراجعة تصميم المنحدر وضبط نسبة الميل بالتنسيق مع مختص.", "Improve illumination and repeat the on-site measurement.": "تحسين مستوى الإضاءة وإعادة قياسه ميدانيًا.", "Recheck the conflicting slope measurements.": "إعادة التحقق من قياسات الميل المتعارضة.", "Upload a clearer image or verify ramp presence on-site.": "إرفاق صورة أوضح أو التحقق من وجود المنحدر ميدانيًا.", "Assess each detected ramp separately.": "تقييم كل منحدر مكتشف على حدة.", "This category is outside the current model scope.": "هذه الفئة خارج نطاق النموذج الحالي.", "Meets": "مستوفٍ للمعيار", "Does Not Meet": "غير مستوفٍ للمعيار", "mm": "ملم", "cm": "سم", "lux": "لوكس", "px": "بكسل"}
   const localizeResult = (value:string) =>
     arabic ? resultTranslations[value] || value : value
+  const displayRequirement = (value:string) => localizeResult(value).split(/(\d+(?:\.\d+)?(?:[–-]\d+(?:\.\d+)?)?%?)/g).map((part,i)=>i%2?<bdi dir="ltr" key={i}>{part}</bdi>:part)
 
   const rampCriteria = criterionResults.filter(item =>
     ['RAMP-WIDTH','RAMP-SLOPE','RAMP-ILLUMINATION'].includes(item.identifier)
@@ -1445,12 +1490,12 @@ function AssessmentPage(){
     const sourceKey:Record<string,string>={'user-provided':'userProvided','ai-estimated':'modelEstimated','model_estimated':'modelEstimated',verified:'verified',missing:'missing'};return t(`results.sources.${sourceKey[source]||'unknown'}`)}
     const criterionStatusClass=(status:string)=>status==='meets'?'meets':status==='does_not_meet'?'notMeet':'verify'
   return <><PageHead title={assessmentName(assessment,t)} subtitle={`${t('dashboard.assessmentLabel',{id:assessmentReference(assessment.id)})} · ${assessment.facility_name} · ${displayDate(assessment.assessment_date,i18n.language)} · ${assessment.categories.map((c:string)=>t(`categories.${c}`)).join(' · ')}`} action={<div className="page-actions"><Status status={assessment.status}/><button className="secondary" onClick={()=>setRenaming(true)}>{t('assessment.rename')}</button><button className="secondary" onClick={()=>navigate(`/new?reassess=${assessment.id}`)}><RefreshCw size={16}/>{i18n.language==='ar'?'إعادة التقييم':'Start Reassessment'}</button><button className="secondary" onClick={()=>navigate('/reports')}><FileText size={17}/>{t('nav.reports')}</button></div>}/>{renaming&&<section className="card assessment-rename-card"><AssessmentNameEditor assessment={assessment} onCancel={()=>setRenaming(false)} onSaved={name=>{setAssessment((current:Assessment)=>({...current,assessment_name:name}));setRenaming(false)}}/></section>}<div className="tabs"><button className={tab==='results'?'active':''} onClick={()=>setTab('results')}>{t('results.title')}</button><button className={tab==='images'?'active':''} onClick={()=>setTab('images')}>{t('assessment.images')}</button></div>
-    {tab==='images'?<section className="assessment-detail-grid"><div className="card image-gallery">{images.length?images.map(img=><div className="detail-image" key={img.id}><ImagePreview id={img.id} alt={img.filename}/><div><b>{t(`categories.${img.category||assessment.categories[0]||'ramps'}`)}</b><span>{img.filename}</span></div></div>):<div className="empty"><ImageIcon size={30}/><b>{t('analysis.noImages')}</b></div>}</div><aside className="card detail-summary"><h2>{t('assessment.stepInfo')}</h2><dl><dt>{t('assessment.name')}</dt><dd><bdi>{assessmentName(assessment,t)}</bdi></dd><dt>{t('common.facility')}</dt><dd><bdi>{assessment.facility_name}</bdi></dd><dt>{t('facility.publicId')}</dt><dd><bdi>{assessment.facility_public_id||'—'}</bdi></dd><dt>{t('assessment.facilityType')}</dt><dd>{facilityTypeKeys[assessment.facility_type]?t(`facility.${facilityTypeKeys[assessment.facility_type]}`):assessment.facility_type||'—'}</dd><dt>{t('assessment.location')}</dt><dd><bdi>{assessment.location||'—'}</bdi></dd><dt>{t('assessment.date')}</dt><dd>{displayDate(assessment.assessment_date,i18n.language)}</dd></dl></aside></section>:<section>
+    {tab==='images'?<section className="assessment-detail-grid"><div className="card image-gallery">{images.length?images.map(img=><div className="detail-image" key={img.id}><ImagePreview id={img.id} alt={img.filename}/><div><b>{t(`categories.${img.category||assessment.categories[0]||'ramps'}`)}</b><span>{img.filename}</span><PhotoQualityIndicator quality={img.quality} ar={i18n.language==='ar'}/></div></div>):<div className="empty"><ImageIcon size={30}/><b>{t('analysis.noImages')}</b></div>}</div><aside className="card detail-summary"><h2>{t('assessment.stepInfo')}</h2><dl><dt>{t('assessment.name')}</dt><dd><bdi>{assessmentName(assessment,t)}</bdi></dd><dt>{t('common.facility')}</dt><dd><bdi>{assessment.facility_name}</bdi></dd><dt>{t('facility.publicId')}</dt><dd><bdi>{assessment.facility_public_id||'—'}</bdi></dd><dt>{t('assessment.facilityType')}</dt><dd>{facilityTypeKeys[assessment.facility_type]?t(`facility.${facilityTypeKeys[assessment.facility_type]}`):assessment.facility_type||'—'}</dd><dt>{t('assessment.location')}</dt><dd><bdi>{assessment.location||'—'}</bdi></dd><dt>{t('assessment.date')}</dt><dd>{displayDate(assessment.assessment_date,i18n.language)}</dd></dl></aside></section>:<section>
       {results.some(result=>result.type==='demo')&&<div className="demo-banner"><AlertTriangle size={17}/>{i18n.language==='ar'?'هذه نتائج توضيحيّة لمنشأة تجريبيّة وليست نتائج حقيقيّة.':'These illustrative results belong to a demo facility and are not real findings.'}</div>}
 
 
       {results.some(result=>result.type==='real'&&images.some(img=>String(img.id)===String(result.image_id)&&['ramp','ramps'].includes(img.category||assessment.categories[0])))&&
-        <section className="card ai-detection-section">
+        <section className="card ai-detection-section" id="assessment-evidence">
           <div className="ai-section-heading">
             <h2>{i18n.language==='ar'?'نتائج الاكتشاف الذكي':'AI Detection Results'}</h2>
             <span>YOLO11n + OpenCV</span>
@@ -1526,7 +1571,20 @@ function AssessmentPage(){
       )}
 
       
-      {criterionResults.length>0?<section className="card criteria"><h2>{t('results.criteria')}</h2>{criterionResults.map((item,index)=><article className="criterion-result" key={`${item.identifier}-${index}`}><div className={`criterion-status ${criterionStatusClass(item.status)}`}>{item.status==='meets'?<CheckCircle2 size={19}/>:item.status==='does_not_meet'?<AlertTriangle size={19}/>:<CircleHelp size={19}/>}</div><div className="criterion-result-content"><div className="criterion-result-heading"><b>{rampCriterionNames[item.identifier]||item.identifier||t('standards.pending')}</b><CriterionStatus status={item.status}/></div>{item.measured_value!==null&&item.measured_value!==undefined&&<p><strong>{t('results.measuredValue')}:</strong> {item.measured_value} {localizeResult(item.measurement_unit||'')} <span>({sourceLabel(item.measurement_source||'unknown')})</span></p>}{item.applicable_requirement&&<p><strong>{arabic?'الاشتراط المرجعي':'Reference requirement'}:</strong> <bdi>{localizeResult(item.applicable_requirement)}</bdi>{item.standard_source&&<small> · {localizeResult(item.standard_source)}</small>}</p>}<p><strong>{t('results.explanation')}:</strong> {localizeResult(item.explanation)}</p>{Array.isArray(item.evidence)&&item.evidence.length>0&&<p><strong>{t('results.evidence')}:</strong> {item.evidence.join(' · ')}</p>}{Array.isArray(item.evidence_required)&&item.evidence_required.length>0&&<p><strong>{t('results.evidenceRequired')}:</strong> {item.evidence_required.join(' · ')}</p>}{item.recommendation&&<p className="criterion-recommendation"><strong>{arabic?'التوصية':'Recommendation'}:</strong> {localizeResult(item.recommendation)}</p>}</div></article>)}</section>:<section className="card empty-result"><div className="empty-art"><ClipboardCheck size={26}/></div><strong>{t('results.noFindings')}</strong></section>}
+      {criterionResults.length>0?<section className="criterion-findings-section" aria-labelledby="criterion-findings-heading">
+        <div className="criterion-findings-header"><h2 id="criterion-findings-heading">{t('results.criteria')}</h2>{singleRampScope&&<a className="criterion-shared-evidence" href="#assessment-evidence" onClick={e=>{e.preventDefault();document.getElementById('assessment-evidence')?.scrollIntoView({block:'start',behavior:'smooth'})}}><ImageIcon size={16}/>{arabic?'دليل اكتشاف المنحدر (لا يثبت القياسات)':'Ramp detection evidence (not measurement proof)'}</a>}</div>
+        <div className="criterion-findings-grid">{criterionResults.map((item,index)=><article className={`card criterion-finding-card ${criterionStatusClass(item.status)}`} key={`${item.identifier}-${index}`}>
+          <header className="finding-card-heading"><div className="finding-card-title"><div className={`criterion-status ${criterionStatusClass(item.status)}`}>{item.status==='meets'?<CheckCircle2 size={19}/>:item.status==='does_not_meet'?<AlertTriangle size={19}/>:<CircleHelp size={19}/>}</div><h3>{rampCriterionNames[item.identifier]||item.identifier||t('standards.pending')}</h3></div><CriterionStatus status={item.status}/></header>
+          <div className="finding-card-measurements"><div className="finding-card-measured"><small>{t('results.measuredValue')}</small><strong>{item.measured_value==null?'—':item.measurement_unit==='%'?<bdi dir="ltr">{item.measured_value}%</bdi>:<><bdi dir="ltr">{item.measured_value}</bdi> {localizeResult(item.measurement_unit||'')}</>}</strong>{item.measured_value!=null&&<span>{sourceLabel(item.measurement_source||'unknown')}</span>}</div>{item.applicable_requirement&&<div><small>{arabic?'الاشتراط المرجعي':'Reference requirement'}</small><b>{displayRequirement(item.applicable_requirement)}</b>{item.standard_source&&<a href={GUIDE_URL} target="_blank" rel="noopener noreferrer">{localizeResult(item.standard_source)}</a>}</div>}</div>
+          {item.explanation&&<p className="finding-card-explanation">{localizeResult(item.explanation)}</p>}
+          {Array.isArray(item.evidence)&&item.evidence.length>0&&<p className="finding-card-detail"><strong>{t('results.evidence')}:</strong> {item.evidence.join(' · ')}</p>}
+          {Array.isArray(item.evidence_required)&&item.evidence_required.length>0&&<p className="finding-card-detail"><strong>{t('results.evidenceRequired')}:</strong> {item.evidence_required.join(' · ')}</p>}
+          {item.recommendation&&<div className="finding-card-recommendation"><strong>{arabic?'التوصية':'Recommendation'}</strong><p>{localizeResult(item.recommendation)}</p></div>}
+        </article>)}</div>
+      </section>:<section className="card empty-result"><div className="empty-art"><ClipboardCheck size={26}/></div><strong>{t('results.noFindings')}</strong></section>}
+      {singleRampScope&&<ImprovementPlan key={assessment.id} results={results} values={assessment.measurements||{}} ar={arabic} onReassess={()=>navigate(`/new?reassess=${assessment.id}`)}/>}
+      {previous&&<ResultComparison before={previous.results} after={results} beforeName={assessmentName(previous.assessment,t)} afterName={assessmentName(assessment,t)} ar={arabic}/>}
+      {comparisonError&&<section className="card insight-card"><p className="insight-warning"><CircleHelp size={16}/>{arabic?'لا يتوفر التقييم السابق المرتبط أو يختلف نطاقه.':'The linked previous assessment is unavailable or its scope differs.'}</p></section>}
       {estimatedMeasurements.some(m=>!['primary_edge_candidate','secondary_edge_candidate'].includes(m.measurement_name))&&<section className="card criteria"><h2>{t('results.estimatedMeasurements')}</h2>{estimatedMeasurements.filter(m=>!['primary_edge_candidate','secondary_edge_candidate'].includes(m.measurement_name)).map((measurement,index)=><div className="criterion" key={`${measurement.measurement_name}-${index}`}><div className="criterion-status verify"><Ruler size={18}/></div><div><b>{measurement.measurement_name==='primary_edge_candidate'?(i18n.language==='ar'?'الحافة المرشحة الأولى':'Primary edge candidate'):measurement.measurement_name==='secondary_edge_candidate'?(i18n.language==='ar'?'الحافة المرشحة الثانية':'Secondary edge candidate'):measurement.measurement_name}</b><strong>{measurement.value===null?'—':`${measurement.value} ${measurement.unit||''}`}</strong><small>{sourceLabel(measurement.source||'model_estimated')}{measurement.method?` · ${measurement.method}`:''}{measurement.uncertainty!==null&&measurement.uncertainty!==undefined?` · ±${measurement.uncertainty} ${measurement.unit||''}`:''}</small></div>{measurement.reference_required&&<span className="status verify">{t('common.verify')}</span>}</div>)}</section>}
       {measurements.length>0&&<section className="card criteria"><h2>{i18n.language==='ar'?'القياسات المسجّلة':'Recorded Measurements'}</h2>{measurements.map(record=><div className="criterion" key={record.id}><div className="criterion-status verify"><CircleHelp size={18}/></div><div><b>{({ramp_width:i18n.language==='ar'?'العرض الصافي بين الدرابزين':'Clear width between handrails',ramp_slope:i18n.language==='ar'?'ميل المنحدر':'Ramp slope',ramp_run:i18n.language==='ar'?'الطول الأفقي للمنحدر':'Ramp run',ramp_rise:i18n.language==='ar'?'الارتفاع الرأسي للمنحدر':'Vertical rise',ramp_illumination:i18n.language==='ar'?'مستوى الإضاءة':'Illumination'} as Record<string,string>)[record.name]||record.name}</b><strong>{record.value===null?'—':`${record.value} ${localizeResult(record.unit||'')}`}</strong><small>{t('results.measurementSource')}: {sourceLabel(record.source)}</small></div><span className="status verify">{record.verification_status==='verified'?sourceLabel('verified'):t('common.verify')}</span></div>)}</section>}
     </section>}
@@ -1536,7 +1594,7 @@ function AssessmentPage(){
 function CriterionStatus({status}:{status:string}){const {t}=useTranslation();const cls=status==='meets'?'meets':status==='does_not_meet'?'notMeet':'verify';const key=status==='meets'?'meets':status==='does_not_meet'?'notMeet':'verify';return <span className={`status ${cls}`}>{t(`common.${key}`)}</span>}
 
 function ReportsPage(){
-  const {t,i18n}=useTranslation();const [items,setItems]=useState<ReportAssessment[]>([]);const [query,setQuery]=useState('');const [downloadError,setDownloadError]=useState('')
+  const {t,i18n}=useTranslation();const [items,setItems]=useState<ReportAssessment[]>([]);const [query,setQuery]=useState('');const [downloadError,setDownloadError]=useState('');const [reportFilter,setReportFilter]=useState('all')
   const [preview,setPreview]=useState<{report:ReportAssessment,filename:string,pages:string[],blob:Blob}|null>(null)
   const [rendering,setRendering]=useState<number|null>(null)
   const refresh=async()=>{
@@ -1550,7 +1608,7 @@ const download=async(a:ReportAssessment)=>{
   if(rendering!==null)return
   setRendering(a.id);setDownloadError('')
   try{
-    await printDemoReport(a,i18n.language)
+    await (await import('./demoReport')).printDemoReport(a,i18n.language)
 
     const savedReport = await demoFetch('/api/reports',{
       method:'POST',
@@ -1573,7 +1631,7 @@ const download=async(a:ReportAssessment)=>{
 const openPreview=async(a:ReportAssessment)=>{
   if(rendering!==null)return
   setRendering(a.id);setDownloadError('')
-  try{const output=await printDemoReport(a,i18n.language,true);setPreview({report:a,...output})}catch{setDownloadError(t('reports.downloadError'))}finally{setRendering(null)}
+  try{const output=await (await import('./demoReport')).printDemoReport(a,i18n.language,true);setPreview({report:a,...output})}catch{setDownloadError(t('reports.downloadError'))}finally{setRendering(null)}
 }
 const savePreview=async()=>{
   if(!preview)return
@@ -1582,8 +1640,8 @@ const savePreview=async()=>{
   setPreview(null)
 }
 
-  const filtered=items.filter(a=>assessmentName(a,t).toLowerCase().includes(query.toLowerCase())||a.facility_name.toLowerCase().includes(query.toLowerCase())||a.categories.some(c=>t(`categories.${c}`).toLowerCase().includes(query.toLowerCase())))
-  return <>{preview&&<PresentationDialog wide title={i18n.language==='ar'?'معاينة التقرير':'Report preview'} closeLabel={i18n.language==='ar'?'إغلاق':'Close'} onClose={()=>setPreview(null)}><div className="report-preview-pages">{preview.pages.map((page,index)=><img key={index} className="report-preview-image" src={page} alt={(i18n.language==='ar'?'صفحة ':'Page ')+(index+1)}/>)}</div><div className="report-preview-actions"><button className="primary" onClick={savePreview}><Download size={17}/>{t('common.download')}</button></div></PresentationDialog>}<PageHead title={t('reports.title')} subtitle={t('reports.subtitle')}/>{downloadError&&<div className="form-error" role="alert">{downloadError}</div>}<section className="card table-card"><div className="table-tools"><div className="search-box"><Search size={18}/><input aria-label={t('common.search')} placeholder={t('common.search')} value={query} onChange={e=>setQuery(e.target.value)}/></div><button className="secondary" onClick={()=>window.print()}><Printer size={17}/>{i18n.language==='ar'?'طباعة قائمة التقارير':'Print Reports List'}</button></div><div className="table-wrap"><table><thead><tr><th>{t('assessment.name')}</th><th>{t('common.facility')}</th><th>{t('common.category')}</th>
+  const filtered=items.filter(a=>(assessmentName(a,t).toLowerCase().includes(query.toLowerCase())||a.facility_name.toLowerCase().includes(query.toLowerCase())||a.categories.some(c=>t(`categories.${c}`).toLowerCase().includes(query.toLowerCase()))||a.reference?.toLowerCase().includes(query.toLowerCase()))&&(reportFilter==='all'||(reportFilter==='generated'&&!!a.generated_at)||(reportFilter==='notGenerated'&&!a.generated_at)||a.status===reportFilter||(reportFilter==='hasIssues'&&typeof a.readiness_score==='number'&&a.readiness_score<100)||(reportFilter==='partialCoverage'&&typeof a.assessment_coverage==='number'&&a.assessment_coverage<100)))
+  return <>{preview&&<PresentationDialog wide title={i18n.language==='ar'?'معاينة التقرير':'Report preview'} closeLabel={i18n.language==='ar'?'إغلاق':'Close'} onClose={()=>setPreview(null)}><div className="report-preview-pages">{preview.pages.map((page,index)=><img key={index} className="report-preview-image" src={page} alt={(i18n.language==='ar'?'صفحة ':'Page ')+(index+1)}/>)}</div><div className="report-preview-actions"><button className="primary" onClick={savePreview}><Download size={17}/>{t('common.download')}</button></div></PresentationDialog>}<PageHead title={t('reports.title')} subtitle={t('reports.subtitle')}/>{downloadError&&<div className="form-error" role="alert">{downloadError}</div>}<section className="card table-card"><div className="table-tools"><div className="search-box"><Search size={18}/><input aria-label={t('common.search')} placeholder={t('common.search')} value={query} onChange={e=>setQuery(e.target.value)}/></div><select aria-label={t('common.filter')} value={reportFilter} onChange={e=>setReportFilter(e.target.value)}><option value="all">{t('common.filter')}</option><option value="generated">{i18n.language==='ar'?'تم توليد التقرير':'Generated'}</option><option value="notGenerated">{i18n.language==='ar'?'لم يُولّد التقرير':'Not generated'}</option><option value="completed">{t('common.completed')}</option><option value="verification">{t('common.additionalInfo')}</option><option value="hasIssues">{i18n.language==='ar'?'توجد معايير غير مستوفاة':'Non-compliant criteria'}</option><option value="partialCoverage">{i18n.language==='ar'?'تغطية غير مكتملة':'Incomplete coverage'}</option></select><button className="secondary" onClick={()=>window.print()}><Printer size={17}/>{i18n.language==='ar'?'طباعة قائمة التقارير':'Print Reports List'}</button></div><div className="table-wrap"><table><thead><tr><th>{t('assessment.name')}</th><th>{t('common.facility')}</th><th>{t('common.category')}</th>
 <th>{i18n.language==='ar'?'تاريخ التقييم':'Assessment date'}</th>
 <th>{i18n.language==='ar'?'آخر إنشاء للتقرير':'Last generated'}</th>
 <th>{t('reports.reference')}</th><th>{t('reports.type')}</th><th>{t('common.status')}</th><th>{t('common.actions')}</th></tr></thead><tbody>{filtered.map(a=><tr key={a.id}><td><bdi>{assessmentName(a,t)}</bdi>{a.assessment_name&&<small className="assessment-reference">{t('dashboard.assessmentLabel',{id:assessmentReference(a.id)})}</small>}</td><td><bdi>{a.facility_name}</bdi></td><td>{a.categories.map(c=>t(`categories.${c}`)).join('، ')}</td><td>{displayDate(a.assessment_date,i18n.language)}</td>

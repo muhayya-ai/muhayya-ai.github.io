@@ -9,7 +9,7 @@ const SIZE = 640
 const CONFIDENCE = 0.25
 const IOU_THRESHOLD = 0.7
 
-export const MODEL_VERSION = 'MUHAYYA-YOLO11n-Ramp-v1'
+export { MODEL_VERSION } from './modelVersion'
 
 const BASE = new URL(import.meta.env.BASE_URL, location.origin)
 

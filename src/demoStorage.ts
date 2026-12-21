@@ -66,6 +66,8 @@ export function readLocal<T>(key: string, fallback: T): T {
   }
 }
 
+export function removeLocal(key: string) { localStorage.removeItem(PREFIX + key) }
+
 export function writeLocal(key: string, value: unknown) {
   localStorage.setItem(PREFIX + key, JSON.stringify(value))
 }

@@ -1,4 +1,5 @@
-import { detectRamps, MODEL_VERSION } from './rampInference'
+import { detectRamps } from './rampInference'
+import { MODEL_VERSION } from './modelVersion'
 
 import { evaluateRampCriteria } from './rampCriteria'
 

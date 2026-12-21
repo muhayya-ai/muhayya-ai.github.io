@@ -1,11 +1,13 @@
 import { accessibilityStandards } from './accessibilityStandards'
-import { MODEL_VERSION } from './rampInference'
-import { assessRamp } from './rampAssessment'
+import { MODEL_VERSION } from './modelVersion'
+import { inspectPhoto, type PhotoQuality } from './imageQuality'
+import type { AnalysisProgress } from './assessmentInsights'
 import { summarizeRampCriteria } from './rampCriteria'
 import { reportReference } from './presentationReferences'
 
 import {
   readLocal,
+  removeLocal,
   writeLocal,
   localImages,
   clearDemoData
@@ -22,7 +24,7 @@ export async function resetDemo() {
   location.reload()
 }
 
-export async function demoFetch(url:string,options:RequestInit={}):Promise<Response>{
+export async function demoFetch(url:string,options:RequestInit={},onProgress?:(progress:AnalysisProgress)=>void):Promise<Response>{
  const path=url.replace(/^\/api/,'').split('?')[0], method=options.method||'GET';const json=(v:unknown,status=200)=>new Response(JSON.stringify(v),{status,headers:{'Content-Type':'application/json'}});const fail=(detail:string,status=400)=>json({detail},status)
  try{
  const body=typeof options.body==='string'?JSON.parse(options.body):{};
@@ -76,7 +78,7 @@ if(path==='/notifications')
  if(path==='/assessments'){if(method==='POST'){if(!facility)return fail('Facility required',409);const a={...body,id:Date.now(),facility_name:facility.name,facility_type:facility.facility_type,facility_public_id:facility.public_id,location:facility.location,workflow_step:3,status:'draft',readiness_score:null};write('assessments',[a,...rows]);return json(a)}return json(rows)}
  const m=path.match(/^\/assessments\/(\d+)(?:\/(\w+))?$/);
  if(m){const id=Number(m[1]),a=rows.find(r=>r.id===id);if(!a)return fail('Assessment not found',404);const sub=m[2];
- if(!sub){if(method==='PATCH'){const updated={...a,...body,id,...(Object.keys(body).every(k=>['assessment_name','notes','assessment_date'].includes(k))?{}:{status:'draft',readiness_score:null})};write('assessments',rows.map(r=>r.id===id?updated:r));return json(updated)}if(method==='DELETE'){for(const i of imgs.filter(x=>x.assessment_id===id))await localImages.delete(i.id);write('images',imgs.filter(x=>x.assessment_id!==id));write('assessments',rows.filter(r=>r.id!==id));return json(null)}return json(a)}
+ if(!sub){if(method==='PATCH'){const updated={...a,...body,id,...(Object.keys(body).every(k=>['assessment_name','notes','assessment_date'].includes(k))?{}:{status:'draft',readiness_score:null})};write('assessments',rows.map(r=>r.id===id?updated:r));return json(updated)}if(method==='DELETE'){for(const i of imgs.filter(x=>x.assessment_id===id))await localImages.delete(i.id);write('images',imgs.filter(x=>x.assessment_id!==id));write('assessments',rows.filter(r=>r.id!==id));removeLocal('draft-inputs-'+id);removeLocal('results-'+id);write('reports',read<any[]>('reports',[]).filter(r=>r.id!==id));return json(null)}return json(a)}
  
 if(sub==='analyze'){
 
@@ -102,9 +104,15 @@ if(sub==='analyze'){
   if(!selected.length)
     return fail('At least one uploaded image is required');
 
+  const progress=(phase:AnalysisProgress['phase'],completed:number)=>onProgress?.({phase,completed,total:selected.length});
+  progress('loading',0);
+  const {assessRamp}=await import('./rampAssessment');
+  const {loadRampModel}=await import('./rampInference');
+  await loadRampModel();
   const results = [];
 
   for(const image of selected){
+    progress('analyzing',results.length);
     const blob = await localImages.get(image.id);
 
     if(!blob)
@@ -120,6 +128,7 @@ if(sub==='analyze'){
     results.push(result);
   }
 
+  progress('evaluating',selected.length);
   const criteria = results.flatMap(
     r=>r.criterion_evaluations
   );
@@ -134,10 +143,16 @@ if(sub==='analyze'){
     assessment_coverage:coverage
   };
 
+  const latestRows=read<any[]>('assessments',[]);
+  const latest=latestRows.find(row=>row.id===id);
+  const latestImages=read<any[]>('images',[]).filter(row=>row.assessment_id===id).map(row=>row.id);
+  if(!latest||JSON.stringify(latest.measurements||{})!==JSON.stringify(a.measurements||{})||JSON.stringify(latest.categories)!==JSON.stringify(a.categories)||JSON.stringify(latestImages)!==JSON.stringify(selected.map(row=>row.id)))return fail('Assessment changed during analysis. Run it again. / تغيّر التقييم أثناء التحليل؛ أعيدي تشغيله.',409);
+  progress('saving',selected.length);
   write('results-'+id,results);
+  removeLocal('draft-inputs-'+id);
 
   write('assessments',
-    rows.map(r=>r.id===id?updated:r)
+    latestRows.map(r=>r.id===id?{...latest,status:updated.status,readiness_score:updated.readiness_score,assessment_coverage:updated.assessment_coverage}:r)
   );
 
   return json({
@@ -152,7 +167,32 @@ if(sub==='results')
   return json(read('results-'+id,[]));
 
 if(sub==='measurements')return json(Object.entries(a.measurements||{}).filter(([k])=>!k.endsWith('_source')).map(([name,value],id)=>({id,name,value:['ramp_width','ramp_rise','ramp_run'].includes(name)&&value!==''&&value!=null?Number((Number(value)*10).toPrecision(12)):value,unit:({ramp_width:'mm',ramp_rise:'mm',ramp_run:'mm',ramp_slope:'%',ramp_illumination:'lux'} as Record<string,string>)[name]||'',source:a.measurements[name+'_source']||'user-provided',verification_status:'requires_verification'})));
- if(sub==='images'){if(method==='POST'&&options.body instanceof FormData){const fd=options.body;const added:{id:number,assessment_id:number,filename:string,category:string,note:string}[]=[];for(const f of fd.getAll('files')){if(!(f instanceof File)||!['image/jpeg','image/png'].includes(f.type)||f.size>10*1024*1024)return fail('Only JPG/PNG up to 10 MB');const bitmap=await createImageBitmap(f);const valid=bitmap.width>=320&&bitmap.height>=320;bitmap.close();if(!valid)return fail('Image resolution too low');const item={id:Date.now()+added.length,assessment_id:id,filename:f.name,category:String(fd.get('category')||''),note:String(fd.get('note')||'')};await localImages.set(item.id,f);added.push(item)}write('images',[...imgs,...added]);return json(added)}return json(imgs.filter(x=>x.assessment_id===id))}}
+ if(sub==='images'){
+    if(method==='POST'&&options.body instanceof FormData){
+      const fd=options.body;
+      const candidates:{file:File, quality:PhotoQuality}[]=[];
+      for(const f of fd.getAll('files')){
+        if(!(f instanceof File)||!['image/jpeg','image/png'].includes(f.type)||f.size>10*1024*1024)return fail('Only JPG/PNG up to 10 MB / ملفات JPG أو PNG حتى 10 ميجابايت فقط');
+        let bitmap:ImageBitmap;
+        try{bitmap=await createImageBitmap(f)}catch{return fail('Unable to read image / تعذر قراءة الصورة')}
+        try{
+          if(bitmap.width<320||bitmap.height<320)return fail('Image resolution must be at least 320 × 320 / دقة الصورة يجب ألا تقل عن 320 × 320');
+          candidates.push({file:f,quality:inspectPhoto(bitmap)});
+        }finally{bitmap.close()}
+      }
+      const added:{id:number,assessment_id:number,filename:string,category:string,note:string,quality:PhotoQuality}[]=[];
+      let nextId=Math.max(Date.now(),...imgs.map(i=>Number(i.id)+1));
+      try{
+        for(const {file,quality} of candidates){
+          const item={id:nextId++,assessment_id:id,filename:file.name,category:String(fd.get('category')||''),note:String(fd.get('note')||''),quality};
+          await localImages.set(item.id,file);added.push(item)
+        }
+        write('images',[...imgs,...added]);
+      }catch(error){for(const item of added)await localImages.delete(item.id).catch(()=>{});throw error}
+      return json(added)
+    }
+    return json(imgs.filter(x=>x.assessment_id===id))
+  }}
  const im=path.match(/^\/images\/(\d+)(\/file)?$/);if(im){const id=Number(im[1]);if(method==='DELETE'){await localImages.delete(id);write('images',imgs.filter(x=>x.id!==id));return json(null)}const blob=await localImages.get(id);return blob?new Response(blob):fail('Image not found',404)}
  return fail('Unavailable in demo',404)
  }catch(e){return fail(e instanceof Error?e.message:'Demo request failed',500)}
