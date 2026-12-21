@@ -1,6 +1,8 @@
 import { accessibilityStandards } from './accessibilityStandards'
 import { MODEL_VERSION } from './rampInference'
 import { assessRamp } from './rampAssessment'
+import { summarizeRampCriteria } from './rampCriteria'
+import { reportReference } from './presentationReferences'
 
 import {
   readLocal,
@@ -32,7 +34,7 @@ export async function demoFetch(url:string,options:RequestInit={}):Promise<Respo
  if(path==='/auth/change-password'||path==='/support/messages'||path.startsWith('/privacy/requests'))return fail('Demo only — no request was sent. / نسخة استعراضية — لم يُرسل أي طلب.',403);
  if(path==='/facilities/me'){if(method==='PUT'){const f={...body,id:1,public_id:'DEMO-001',is_demo:true,identification_verification_status:'not_verified',created_at:facility?.created_at||now()};write('facility',f);return json(f)}return json(facility)}
  if(path==='/analysis/status')return json({mode:'real',available:true,model_version:MODEL_VERSION});
- if(path==='/dashboard')return json({total_assessments:rows.length,completed_assessments:rows.filter(r=>r.status==='completed').length,verification_assessments:rows.filter(r=>r.status==='verification').length,generated_reports:read<any[]>('reports',[]).filter(r=>rows.some(a=>a.id===r.id)).length,latest_assessment:rows[0]||null});
+ if(path==='/dashboard'){const latest=rows.find(r=>['completed','verification'].includes(r.status)); const image=latest?imgs.find(i=>i.assessment_id===latest.id):null;return json({total_assessments:rows.length,completed_assessments:rows.filter(r=>r.status==='completed').length,verification_assessments:rows.filter(r=>r.status==='verification').length,generated_reports:read<any[]>('reports',[]).filter(r=>rows.some(a=>a.id===r.id)).length,latest_assessment:latest?{...latest,image_id:image?.id??null}:null});}
  
 if(path==='/reports'){
   const reports = read<any[]>('reports',[]);
@@ -47,7 +49,7 @@ if(path==='/reports'){
 
     const report = {
       id:assessment.id,
-      reference:`DEMO-${assessment.id}`,
+      reference:reportReference(assessment.id),
       generated_at:now()
     };
 
@@ -60,7 +62,7 @@ if(path==='/reports'){
   }
 
   return json(
-    reports.filter(r=>rows.some(a=>a.id===r.id))
+    reports.filter(r=>rows.some(a=>a.id===r.id)).map(r=>({...r,reference:reportReference(r.id)}))
   );
 }
 
@@ -74,7 +76,7 @@ if(path==='/notifications')
  if(path==='/assessments'){if(method==='POST'){if(!facility)return fail('Facility required',409);const a={...body,id:Date.now(),facility_name:facility.name,facility_type:facility.facility_type,facility_public_id:facility.public_id,location:facility.location,workflow_step:3,status:'draft',readiness_score:null};write('assessments',[a,...rows]);return json(a)}return json(rows)}
  const m=path.match(/^\/assessments\/(\d+)(?:\/(\w+))?$/);
  if(m){const id=Number(m[1]),a=rows.find(r=>r.id===id);if(!a)return fail('Assessment not found',404);const sub=m[2];
- if(!sub){if(method==='PATCH'){const updated={...a,...body,id,status:'draft',readiness_score:null};write('assessments',rows.map(r=>r.id===id?updated:r));return json(updated)}if(method==='DELETE'){for(const i of imgs.filter(x=>x.assessment_id===id))await localImages.delete(i.id);write('images',imgs.filter(x=>x.assessment_id!==id));write('assessments',rows.filter(r=>r.id!==id));return json(null)}return json(a)}
+ if(!sub){if(method==='PATCH'){const updated={...a,...body,id,...(Object.keys(body).every(k=>['assessment_name','notes','assessment_date'].includes(k))?{}:{status:'draft',readiness_score:null})};write('assessments',rows.map(r=>r.id===id?updated:r));return json(updated)}if(method==='DELETE'){for(const i of imgs.filter(x=>x.assessment_id===id))await localImages.delete(i.id);write('images',imgs.filter(x=>x.assessment_id!==id));write('assessments',rows.filter(r=>r.id!==id));return json(null)}return json(a)}
  
 if(sub==='analyze'){
 
@@ -122,25 +124,11 @@ if(sub==='analyze'){
     r=>r.criterion_evaluations
   );
 
-  const evaluated = criteria.filter(
-    c=>c.status==='meets'||c.status==='does_not_meet'
-  );
-
-  const meets = evaluated.filter(
-    c=>c.status==='meets'
-  ).length;
-
-  const score = evaluated.length
-    ? Math.round(meets/evaluated.length*10000)/100
-    : null;
-
-  const coverage = criteria.length
-    ? Math.round(evaluated.length/criteria.length*10000)/100
-    : 0;
+  const {evaluated, readiness: score, coverage} = summarizeRampCriteria(criteria);
 
   const updated = {
     ...a,
-    status:criteria.length && evaluated.length===criteria.length
+    status:criteria.length && evaluated===criteria.length
       ? 'completed':'verification',
     readiness_score:score,
     assessment_coverage:coverage

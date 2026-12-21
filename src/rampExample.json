@@ -1,0 +1,91 @@
+{
+  "id": 1,
+  "image_id": 1,
+  "type": "real",
+  "result_type": "real",
+  "model_version": "MUHAYYA-YOLO11n-Ramp-v1",
+  "status": "completed",
+  "processing_status": "completed",
+  "detected_objects": [
+    {
+      "feature_id": "ramp-1",
+      "feature_class": "ramp",
+      "label": "Ramp",
+      "confidence": 0.8550727963447571,
+      "bounding_box": [
+        287.8420215606689,
+        484.53558998107906,
+        1099.7757770538328,
+        822.464073562622
+      ],
+      "box": [
+        287.8420215606689,
+        484.53558998107906,
+        1099.7757770538328,
+        822.464073562622
+      ],
+      "measurement_lines": [
+        {
+          "points": [
+            296,
+            487,
+            565,
+            642
+          ],
+          "length_px": 310.46,
+          "image_angle_degrees": 29.95,
+          "label": "primary_edge_candidate"
+        }
+      ]
+    }
+  ],
+  "estimated_measurements": [
+    {
+      "measurement_name": "primary_edge_candidate",
+      "value": 310.46,
+      "unit": "px",
+      "method": "Canny + Hough Line Transform",
+      "uncertainty": null,
+      "reference_required": true,
+      "source": "model_estimated"
+    }
+  ],
+  "criterion_evaluations": [
+    {
+      "identifier": "RAMP-WIDTH",
+      "status": "meets",
+      "measured_value": 1000,
+      "measurement_unit": "mm",
+      "measurement_source": "user-provided",
+      "applicable_requirement": "950\u20131100 mm between handrails",
+      "standard_source": "Simplified Universal Accessibility Guide, p. 11",
+      "explanation": "The provided measurement meets the requirement.",
+      "recommendation": "",
+      "verification_required": false
+    },
+    {
+      "identifier": "RAMP-SLOPE",
+      "status": "meets",
+      "measured_value": 4,
+      "measurement_unit": "%",
+      "measurement_source": "user-provided",
+      "applicable_requirement": "4\u20136.25%",
+      "standard_source": "Simplified Universal Accessibility Guide, p. 12",
+      "explanation": "The provided measurement meets the requirement.",
+      "recommendation": "",
+      "verification_required": false
+    },
+    {
+      "identifier": "RAMP-ILLUMINATION",
+      "status": "meets",
+      "measured_value": 100,
+      "measurement_unit": "lux",
+      "measurement_source": "user-provided",
+      "applicable_requirement": "Minimum 100 lux",
+      "standard_source": "Simplified Universal Accessibility Guide, p. 11",
+      "explanation": "The provided measurement meets the requirement.",
+      "recommendation": "",
+      "verification_required": false
+    }
+  ]
+}

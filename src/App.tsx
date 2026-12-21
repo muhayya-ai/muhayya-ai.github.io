@@ -1,3 +1,7 @@
+import rampExample from './rampExample.json'
+import { evaluateRampCriteria, summarizeRampCriteria } from './rampCriteria'
+import { assessmentReference } from './presentationReferences'
+import { ConfirmDialog, PresentationDialog } from './PresentationDialog'
 import { standardsCatalog, GUIDE_URL } from './standardsCatalog'
 import {
   getDemoToken,
@@ -33,7 +37,7 @@ type Facility = {id:number,public_id?:string,name:string,name_ar?:string,name_en
 type ReportAssessment=Assessment & {reference?:string,generated_at?:string}
 
 function assessmentName(assessment:Pick<Assessment,'id'|'assessment_name'>,t:TFunction){
-  return assessment.assessment_name||t('dashboard.assessmentLabel',{id:assessment.id})
+  return assessment.assessment_name||t('dashboard.assessmentLabel',{id:assessmentReference(assessment.id)})
 }
 function validAssessmentName(value:string){
   const name=value.trim()
@@ -589,83 +593,84 @@ function PublicAbout({switchLang}:{switchLang:()=>void}){
 function HowItWorks({switchLang,user}:{switchLang:()=>void,user:User|null}){
   const {t,i18n}=useTranslation()
   const navigate=useNavigate()
-  const stages=[1,2,3,4,5,6]
-  const outputs=['results','barriers','improvements','report']
-  return <div className="public-site how-page">
+  const ar=i18n.language==='ar'
+  const tr=(a:string,b:string)=>ar?a:b
+  const [view,setView]=useState<'original'|'detection'|'results'>('detection')
+  const [originalZoom,setOriginalZoom]=useState(false)
+  const image=import.meta.env.BASE_URL+'examples/ramp-original.jpeg'
+  const stages=[
+    {Icon:UploadCloud,title:tr('إدخال البيانات','Provide inputs'),desc:tr('اختيار المنحدر وإرفاق صورة واضحة وإدخال القياسات المتاحة.','Choose the ramp, upload a clear photo and enter available measurements.')},
+    {Icon:ImageIcon,title:tr('التحليل الذكي','Visual analysis'),desc:tr('اكتشاف المنحدر وتحليل خصائصه البصرية.','Detect the ramp and analyze visual features.')},
+    {Icon:ClipboardCheck,title:tr('تقييم المعايير','Evaluate criteria'),desc:tr('مقارنة القياسات المدخلة بالاشتراطات المرجعية.','Compare supplied measurements with reference requirements.')},
+    {Icon:FileText,title:tr('النتائج والتقرير','Results and report'),desc:tr('عرض الجاهزية والتغطية وفرص التحسين وإصدار التقرير.','Review readiness, coverage, improvements and export a report.')}
+  ]
+  const defaultExampleMeasurements={width:'1000',slope:'4',light:'100'}
+  const [exampleMeasurements,setExampleMeasurements]=useState(defaultExampleMeasurements)
+  const changeExampleMeasurement=(key:keyof typeof exampleMeasurements,value:string)=>setExampleMeasurements(prev=>({...prev,[key]:value}))
+  // Match the existing assessment form: millimetres in the UI, centimetres in storage.
+  const criteria=evaluateRampCriteria({
+    ramp_width:exampleMeasurements.width.trim()===''?'':String(Number(exampleMeasurements.width)/10),
+    ramp_slope:exampleMeasurements.slope,
+    ramp_illumination:exampleMeasurements.light
+  },rampExample.detected_objects.length)
+  const {meets,failed,pending,evaluated,coverage,readiness}=summarizeRampCriteria(criteria)
+  const exampleFields=[
+    {key:'width',label:tr('العرض الصافي بين الدرابزين','Clear width between handrails'),unit:tr('ملم','mm'),hint:<><bdi dir="ltr">950–1100</bdi> {tr('ملم','mm')}</>},
+    {key:'slope',label:tr('ميل المنحدر','Ramp slope'),unit:'%',hint:<bdi dir="ltr">4–6.25%</bdi>},
+    {key:'light',label:tr('الإضاءة','Illumination'),unit:tr('لوكس','lux'),hint:tr('100 لوكس على الأقل','Minimum 100 lux')}
+  ] as const
+  const exampleFinding=(c:typeof criteria[number])=>{
+    if(c.status==='meets')return tr('القياس المدخل مستوفٍ للاشتراط.','The supplied measurement meets the requirement.')
+    if(c.status==='requires_verification')return tr('يلزم توفير قياس صالح والتحقق منه ميدانيًا.','A valid measurement and on-site verification are required.')
+    return tr('القياس المدخل خارج الاشتراط المرجعي.','The supplied measurement is outside the reference requirement.')
+  }
+  const names:Record<string,string>={'RAMP-WIDTH':tr('العرض الصافي بين الدرابزين','Clear width between handrails'),'RAMP-SLOPE':tr('ميل المنحدر','Ramp slope'),'RAMP-ILLUMINATION':tr('إضاءة المنحدر','Ramp illumination')}
+  const requirement=(id:string)=>id==='RAMP-WIDTH'?<><bdi dir="ltr">950–1100</bdi> {tr('ملم بين الدرابزين','mm between handrails')}</>:id==='RAMP-SLOPE'?<bdi dir="ltr">4–6.25%</bdi>:tr('100 لوكس على الأقل','Minimum 100 lux')
+  const units:Record<string,string>={mm:tr('ملم','mm'),'%':'%',lux:tr('لوكس','lux')}
+  return <div className="public-site how-page how-refined">
     <PublicHeader switchLang={switchLang}/>
     <main id="main-content">
       <section className="how-intro">
         <p className="public-section-label">{t('public.howLabel')}</p>
         <h1>{t('public.howPageTitle')}</h1>
-        <p>{t('public.howPageDescription')}</p>
+        <p>{tr('من صورة وقياسات مدخلة إلى تقييم أولي لإمكانية الوصول وفق المعايير السعودية. يدعم الإصدار الحالي المنحدرات.','From an image and supplied measurements to a preliminary accessibility assessment against Saudi reference requirements. The current release supports ramps.')}</p>
       </section>
       <section className="how-process">
-        <p className="public-section-label">{t('public.journeyLabel')}</p>
-        <h2>{t('public.journeyHeading')}</h2>
-        <p className="how-process-description">{t('public.journeyStatus')}</p>
-        <div className="how-stages">
-          {stages.map(n=><article className="how-stage" key={n}>
-            <span>{String(n).padStart(2,'0')}</span>
-            <div><h3>{t(`public.stage${n}Title`)}</h3><p>{t(`public.stage${n}Description`)}</p></div>
-          </article>)}
-        </div>
+        <h2>{tr('رحلة التقييم','The assessment journey')}</h2>
+        <div className="how-stages compact-stages">{stages.map(({Icon,title,desc})=><article className="compact-stage" key={title}><div className="compact-stage-icon"><Icon size={24} aria-hidden="true"/></div><h3>{title}</h3><p>{desc}</p></article>)}</div>
       </section>
       <section className="how-demo">
-        <p className="public-section-label">{t('public.demoLabel')}</p>
-        <h2>{t('public.demoHeading')}</h2>
-        <p className="how-demo-description">{t('public.fromImageDescription')}</p>
-        <figure>
-          {i18n.language==='ar'
-            ? <img src="/muhayya-assessment-explainer-ar.png" alt={t('public.demoAlt')}/>
-            : <ol className="how-demo-flow" aria-label={t('public.demoAlt')}>
-                {['photos','features','measurements','findings','improvements'].map((key,index)=><li key={key}>
-                  <span>{String(index+1).padStart(2,'0')}</span>
-                  <strong>{t(`public.demoFlow.${key}`)}</strong>
-                </li>)}
-              </ol>}
-          <figcaption>
-            <span>{t('public.demoCaption')}</span>
-            <span>{t('public.demoCaptionAdditional')}</span>
-          </figcaption>
-        </figure>
-      </section>
-      <section className="how-verification">
-        <div className="how-verification-icon"><ClipboardCheck size={28}/></div>
-        <div className="how-verification-copy">
-          <p className="public-section-label">{t('public.verificationLabel')}</p>
-          <h2>{t('public.verificationHeading')}</h2>
-          <p>{t('public.verificationDescription')}</p>
-          <p>{t('public.verificationAdditional')}</p>
+        <div className="how-example-heading"><div><p className="public-section-label">{tr('مثال من النظام','System example')}</p><h2>{tr('كيف يرى مُهيّأ عناصر الوصول؟','How does MUHAYYA see accessibility features?')}</h2><p>{tr('تعرّف على مراحل تحليل صورة منحدر باستخدام النموذج الحالي.','Explore the analysis of a ramp image using the current model.')}</p></div><span className="example-category"><AccessibilityIcon size={17}/>{tr('المنحدرات','Ramps')}</span></div>
+        <div className="example-card">
+          <div className="example-tabs" role="group" aria-label={tr('مراحل المثال','Example stages')}>
+            {([['original',tr('الصورة الأصلية','Original image')],['detection',tr('الاكتشاف الذكي','AI detection')],['results',tr('المعايير والجاهزية','Criteria & readiness')]] as const).map(([key,label])=><button type="button" key={key} aria-pressed={view===key} onClick={()=>setView(key)}>{label}</button>)}
+          </div>
+          {view==='original'?<div className="example-original"><button type="button" aria-label={tr('تكبير الصورة الأصلية','Enlarge original image')} className="example-original-image" onClick={()=>setOriginalZoom(true)}><img src={image} alt={tr('الصورة الأصلية للمنحدر والدرابزين','Original ramp and handrail photograph')}/><span><Search size={17}/>{tr('تكبير','Enlarge')}</span></button><div><h3>{tr('الصورة المدخلة','Input photograph')}</h3><p>{tr('تُستخدم الصورة لاكتشاف المنحدر وخصائصه البصرية. وتُستكمل القياسات الفعلية اللازمة للتقييم من مدخلات المستخدم.','The visual model detects the ramp and visible features. Physical measurements required for the assessment are supplied by the user.')}</p><button className="secondary" onClick={()=>setView('detection')}>{tr('عرض الاكتشاف الذكي','View AI detection')}<ChevronRight size={17}/></button></div></div>
+          :view==='detection'?<div className="example-detection"><RampDetectionPreview detections={rampExample.detected_objects} sourceUrl={image} arabic={ar}/><p className="example-note">{tr('مخرجات فعلية من YOLO11n وOpenCV. الثقة لا تعني المطابقة للمعايير، وقياسات البكسل لا تمثل الأبعاد الفعلية أو ميل المنحدر.','Actual YOLO11n and OpenCV output. Detection confidence is not compliance; pixel measurements do not represent physical dimensions or ramp slope.')}</p></div>
+          :<div className="example-results">
+            <section className="example-simulation" aria-labelledby="example-simulation-title">
+              <div className="example-simulation-heading"><div><h3 id="example-simulation-title">{tr('جرّب التقييم بنفسك','Try the assessment yourself')}</h3><p>{tr('غيّر القياسات أو اترك أحدها فارغًا، ولاحظ أثرها في الجاهزية والتغطية.','Change the measurements or leave one blank, and see how readiness and coverage respond.')}</p></div><button className="secondary example-reset" type="button" onClick={()=>setExampleMeasurements(defaultExampleMeasurements)}><RefreshCw size={15}/>{tr('إعادة ضبط','Reset')}</button></div>
+              <div className="example-measurement-grid">{exampleFields.map(f=><label key={f.key} className="example-measurement-label" htmlFor={'example-'+f.key}><span>{f.label}</span><div className="unit-input"><input id={'example-'+f.key} type="number" inputMode="decimal" min="0" step="any" value={exampleMeasurements[f.key]} onChange={e=>changeExampleMeasurement(f.key,e.target.value)} aria-describedby={'example-hint-'+f.key} dir="ltr"/><span>{f.unit}</span></div><small id={'example-hint-'+f.key}>{f.hint}</small></label>)}</div>
+              <div className="example-simulation-footer"><p>{tr('قياسات افتراضية للتجربة وليست مستخرجة من الصورة أو محفوظة كتقييم.','Illustrative measurements only; not image-derived or saved as an assessment.')}</p><button type="button" className="example-scenario" onClick={()=>setExampleMeasurements({width:'800',slope:'8',light:'80'})}>{tr('جرّب مثالًا غير مستوفٍ','Try a non-compliant example')}<ChevronRight size={15}/></button></div>
+            </section>
+            <div aria-live="polite" className="visually-hidden">{tr(`الجاهزية: ${readiness===null?'غير متاحة':readiness+'%'}، التغطية: ${coverage}%، مستوفٍ: ${meets}، غير مستوفٍ: ${failed}، يتطلب التحقق: ${pending}`,`Readiness: ${readiness===null?'not available':readiness+'%'}, coverage: ${coverage}%, meets: ${meets}, does not meet: ${failed}, requires verification: ${pending}`)}</div>
+            <div className="ramp-score-grid">
+              {[[tr('جاهزية المعايير المقيّمة','Evaluated criteria readiness'),readiness,tr('من المعايير التي أمكن تقييمها','Of evaluated criteria')],[tr('تغطية المعايير','Assessment coverage'),coverage,tr(`${evaluated} من أصل ${criteria.length} معايير`,`${evaluated} of ${criteria.length} criteria evaluated`)]].map(([label,value,detail],i)=><div className="ramp-score-box" key={i}><span>{label}</span><strong dir="ltr">{value===null?'—':value+'%'}</strong><div className={'ramp-progress'+(i?' coverage':'')}><div style={{width:String(value??0)+'%'}}/></div><small>{detail}</small></div>)}
+            </div>
+            <div className="ramp-status-grid">{[['meets',meets,t('common.meets')],['notMeet',failed,t('common.notMeet')],['verify',pending,t('common.verify')]].map(([cls,count,label])=><div key={cls}><strong>{count}</strong><span className={'status '+cls}>{label}</span></div>)}</div>
+            <h3>{tr('تفاصيل المعايير','Criterion findings')}</h3>
+            <div className="example-criteria">{criteria.map(c=><article key={c.identifier}><div className="example-criterion-title"><strong>{names[c.identifier]}</strong><CriterionStatus status={c.status}/></div><div className="example-criterion-values"><div><small>{tr('القياس المدخل','Supplied measurement')}</small><b>{c.measured_value===null?'—':c.measurement_unit==='%'?<bdi dir="ltr">{c.measured_value}%</bdi>:<><bdi dir="ltr">{Number(c.measured_value.toPrecision(12))}</bdi> {units[c.measurement_unit]}</>}</b></div><div><small>{tr('الاشتراط المرجعي','Reference requirement')}</small><b>{requirement(c.identifier)}</b></div></div>{c.status!=='meets'&&<p className={`example-finding ${c.status==='does_not_meet'?'finding-fail':'finding-verify'}`}>{exampleFinding(c)}</p>}<small className="example-standard">{tr('الدليل المبسط لمعايير الوصول الشامل، ص.','Simplified Universal Accessibility Guide, p.')} {c.identifier==='RAMP-SLOPE'?12:11}</small></article>)}</div>
+            <p className="example-note">{tr('نتيجة أولية للمعايير الثلاثة فقط، ولا تمثل اعتمادًا رسميًا لجاهزية المنشأة.','Preliminary results for the three selected criteria only; not a certification of facility accessibility.')}</p>
+          </div>}
         </div>
+        {originalZoom&&<PresentationDialog wide title={tr('الصورة الأصلية','Original photograph')} closeLabel={tr('إغلاق','Close')} onClose={()=>setOriginalZoom(false)}><img className="dialog-original-image" src={image} alt={tr('المنحدر','Ramp')}/></PresentationDialog>}
       </section>
-      <section className="how-outputs">
-        <p className="public-section-label">{t('public.outputsLabel')}</p>
-        <h2>{t('public.outputsHeading')}</h2>
-        <p className="how-outputs-note">{t('public.outputsStatus')}</p>
-        <div className="how-output-list">
-          {outputs.map(key=><article className="how-output" key={key}>
-            <h3>{t(`public.output.${key}.title`)}</h3>
-            <p>{t(`public.output.${key}.description`)}</p>
-          </article>)}
-        </div>
+      <section className="how-details-compact">
+        <details><summary>{tr('التقنيات المستخدمة','Technology used')}</summary><p>{tr('نموذج YOLO11n لاكتشاف المنحدرات، وOpenCV لتحليل الحواف في الصورة، ومحرك قواعد لمقارنة القياسات المدخلة بالاشتراطات المرجعية.','YOLO11n detects ramps; OpenCV analyzes image-space edges; a rule-based engine compares supplied measurements with reference requirements.')}</p></details>
+        <details><summary>{tr('كيف تُحسب الجاهزية والتغطية؟','How are readiness and coverage calculated?')}</summary><p>{tr('الجاهزية = عدد المعايير المستوفية ÷ عدد المعايير المقيّمة. التغطية = عدد المعايير التي أمكن تقييمها ÷ إجمالي المعايير المختارة. تضرب النتيجتان في 100، ولا تُحسب حالات التحقق ضمن المعايير المقيّمة.','Readiness = met criteria ÷ evaluated criteria; coverage = evaluated criteria ÷ all selected criteria. Both are multiplied by 100. Criteria requiring verification do not count as evaluated.')}</p></details>
+        <details><summary>{tr('حدود التقييم والتحقق الميداني','Assessment limitations and field verification')}</summary><p>{t('public.verificationDescription')} {t('public.verificationAdditional')}</p><p>{tr('لا يُعدّ التقييم شهادة اعتماد رسمية.','The assessment is not an official certification.')}</p></details>
       </section>
-      <section className="how-statuses">
-        <p className="public-section-label">{t('public.statusesLabel')}</p>
-        <h2>{t('public.statusesHeading')}</h2>
-        <p className="how-statuses-description">{t('public.statusesDescription')}</p>
-        <div className="how-status-list">
-          <div className="how-status meets"><strong>{t('public.statusMeets')}</strong><p>{t('public.statusMeetsText')}</p></div>
-          <div className="how-status not-meet"><strong>{t('public.statusNotMeet')}</strong><p>{t('public.statusNotMeetText')}</p></div>
-          <div className="how-status verify"><strong>{t('public.statusVerify')}</strong><p>{t('public.statusVerifyText')}</p></div>
-        </div>
-        <p className="how-statuses-note">{t('public.statusesNote')}</p>
-        <p className="how-statuses-clarification">{t('public.statusesClarification')}</p>
-      </section>
-      <section className="public-cta how-cta">
-        <h2>{t('public.howCtaHeading')}</h2>
-        <p>{t('public.howCtaDescription')}</p>
-        <button type="button" className="public-primary public-primary-light" onClick={()=>navigate(user?'/new':'/register')}>{t('public.howCtaPrimary')}</button>
-      </section>
+      <section className="public-cta how-cta"><h2>{t('public.howCtaHeading')}</h2><button type="button" className="public-primary public-primary-light" onClick={()=>navigate(user?'/new':'/register')}>{t('public.howCtaPrimary')}</button></section>
     </main>
     <PublicFooter/>
   </div>
@@ -731,15 +736,15 @@ function Dashboard({user,facility}:{user:User,facility:Facility}){
       <div className="dashboard-content-grid">
         <section className="card recent">
           <div className="card-head"><h2>{t('dashboard.recent')}</h2>{items.length>0&&<button className="text-btn" onClick={()=>navigate('/history')}>{t('dashboard.viewAll')}</button>}</div>
-          {items.length?items.slice(0,4).map(a=><button className="assessment-row" key={a.id} aria-label={`${assessmentName(a,t)}${a.assessment_name?` — ${t('dashboard.assessmentLabel',{id:a.id})}`:''} — ${a.facility_name}`} onClick={()=>navigate(a.status==='draft'?`/new?resume=${a.id}`:`/assessment/${a.id}`)}>
+          {items.length?items.slice(0,4).map(a=><button className="assessment-row" key={a.id} aria-label={`${assessmentName(a,t)}${a.assessment_name?` — ${t('dashboard.assessmentLabel',{id:assessmentReference(a.id)})}`:''} — ${a.facility_name}`} onClick={()=>navigate(a.status==='draft'?`/new?resume=${a.id}`:`/assessment/${a.id}`)}>
             <div className="facility-mark">{a.categories.includes('parking')?<Building2 size={18}/>:<ClipboardCheck size={18}/>}</div>
-            <div><strong><bdi>{assessmentName(a,t)}</bdi></strong><span>{a.assessment_name&&<>{t('dashboard.assessmentLabel',{id:a.id})} · </>}{a.categories.map(c=>t(`categories.${c}`)).join(' · ')}</span><small>{a.facility_name}</small></div>
+            <div><strong><bdi>{assessmentName(a,t)}</bdi></strong><span>{a.assessment_name&&<>{t('dashboard.assessmentLabel',{id:assessmentReference(a.id)})} · </>}{a.categories.map(c=>t(`categories.${c}`)).join(' · ')}</span><small>{a.facility_name}</small></div>
             <div className="row-meta"><Status status={a.status}/><small>{displayDate(a.assessment_date,i18n.language)}</small>{a.status==='draft'&&<span className="resume-label">{i18n.language==='ar'?'استكمال التقييم':'Resume Assessment'}</span>}</div>
           </button>):<div className="recent-empty"><strong>{t('dashboard.empty')}</strong><p>{t('dashboard.emptyText')}</p><button className="secondary" onClick={()=>navigate('/new')}><Plus size={16}/>{t('dashboard.start')}</button></div>}
         </section>
         <section className="card latest-result">
           <div className="card-head"><h2>{t('dashboard.latest')}</h2></div>
-          {latest?<><div className="latest-layout">{latest.image_id?<div className="latest-thumb"><ImagePreview id={latest.image_id} alt={latest.facility_name}/></div>:<div className="latest-thumb latest-placeholder"><Building2 size={28}/></div>}<div><span className="latest-category">{latest.categories.map((c:string)=>t(`categories.${c}`)).join(' · ')}</span><strong><bdi>{assessmentName(latest,t)}</bdi></strong><small>{latest.facility_name}{latest.assessment_name&&<> · {t('dashboard.assessmentLabel',{id:latest.id})}</>}</small><Status status={latest.status}/></div></div>{latest.readiness_score!==null&&latest.readiness_score!==undefined&&<div className="latest-score"><span>{t('results.readiness')}</span><strong>{latest.readiness_score}</strong></div>}<button className="secondary full-report" onClick={()=>navigate(`/assessment/${latest.id}`)}>{t('dashboard.viewReport')}<ChevronRight size={16}/></button></>:<div className="latest-empty"><div className="empty-art"><ClipboardCheck size={26}/></div><strong>{t('dashboard.noResult')}</strong><p>{t('dashboard.noResultText')}</p></div>}
+          {latest?<><div className="latest-layout">{latest.image_id?<div className="latest-thumb"><ImagePreview id={latest.image_id} alt={latest.facility_name}/></div>:<div className="latest-thumb latest-placeholder"><Building2 size={28}/></div>}<div><span className="latest-category">{latest.categories.map((c:string)=>t(`categories.${c}`)).join(' · ')}</span><strong><bdi>{assessmentName(latest,t)}</bdi></strong><small>{latest.facility_name} · {displayDate(latest.assessment_date,i18n.language)}</small><Status status={latest.status}/></div></div>{latest.readiness_score!==null&&latest.readiness_score!==undefined&&<div className="latest-score"><span>{i18n.language==='ar'?'جاهزية المعايير المقيّمة':'Readiness of evaluated criteria'}</span><strong dir="ltr">{latest.readiness_score}%</strong></div>}<button className="secondary full-report" onClick={()=>navigate(`/assessment/${latest.id}`)}>{t('dashboard.viewReport')}<ChevronRight size={16}/></button></>:<div className="latest-empty"><div className="empty-art"><ClipboardCheck size={26}/></div><strong>{t('dashboard.noResult')}</strong><p>{t('dashboard.noResultText')}</p></div>}
         </section>
       </div>
       <section className="card registered-facility-card">
@@ -806,7 +811,7 @@ function NewAssessment(){
     Promise.all([api(`/assessments/${targetId}`),api(`/assessments/${targetId}/images`)])
       .then(([assessment,images])=>{
         if(resumeId){
-          const fallback=t('dashboard.assessmentLabel',{id:assessment.id})
+          const fallback=t('dashboard.assessmentLabel',{id:assessmentReference(assessment.id)})
           setAssessmentId(Number(resumeId));setSavedName(assessment.assessment_name);setLegacyName(fallback)
           setSavedDate(assessment.assessment_date)
           setForm(v=>({...v,name:assessment.assessment_name||fallback,date:assessment.assessment_date,notes:assessment.notes||''}))
@@ -884,14 +889,15 @@ function NewAssessment(){
     catch{setError(t('common.actionError'))}
   }
   const runAnalysis=async()=>{if(!assessmentId)return;if(!analysisAvailable){setError(t('analysis.unavailable'));return}setBusy(true);setError('');try{await api(`/assessments/${assessmentId}/analyze`,{method:'POST',body:'{}'});navigate(`/assessment/${assessmentId}`)}catch(e){const message=e instanceof Error?e.message:'';if(message.toLowerCase().includes('currently unavailable')){setAnalysisAvailable(false);setError(t('analysis.unavailable'))}else setError(message||t('common.actionError'))}finally{setBusy(false)}}
-  const removeImage=async(id:number)=>{if(!confirm(t('common.delete')+'?'))return;await api(`/images/${id}`,{method:'DELETE'});setFiles(v=>v.filter(f=>f.id!==id))}
+  const [deleteImageId,setDeleteImageId]=useState<number|null>(null)
+  const removeImage=async(id:number)=>{setDeleteImageId(null);try{await api(`/images/${id}`,{method:'DELETE'});setFiles(v=>v.filter(f=>f.id!==id))}catch{setError(t('common.actionError'))}}
 
-  return <>
+  return <>{deleteImageId!==null&&<ConfirmDialog ar={i18n.language==='ar'} title={i18n.language==='ar'?'حذف الصورة؟':'Delete image?'} description={i18n.language==='ar'?'ستُحذف هذه الصورة من التقييم.':'This image will be removed from the assessment.'} onCancel={()=>setDeleteImageId(null)} onConfirm={()=>removeImage(deleteImageId)}/>}
     <PageHead title={t('assessment.title')} subtitle={t('dashboard.subtitle')}/>
     <div className="assessment-workspace"><main className="workspace-main"><div className="workflow-progress" aria-label={i18n.language==='ar'?'خطوات التقييم':'Assessment steps'}>{steps.map((label,i)=><button key={label} aria-current={step===i+1?'step':undefined} className={step===i+1?'active':step>i+1?'complete':''} onClick={()=>i+1<step&&setStep(i+1)}><span>{step>i+1?<Check size={14}/>:i+1}</span><b>{label}</b></button>)}</div>
       <section className="card workspace-card">
         {step===1&&<div><div className="section-heading"><p className="eyebrow">01</p><h2>{t('assessment.stepInfo')}</h2><p>{i18n.language==='ar'?'بيانات المنشأة المسجلة تظهر تلقائياً':'Your registered facility information is loaded automatically.'}</p></div>
-          {reassessmentSource&&<p className="assessment-origin">{t('assessment.reassessmentOf')}: <bdi>{assessmentName(reassessmentSource,t)}</bdi> · {t('dashboard.assessmentLabel',{id:reassessmentSource.id})}</p>}
+          {reassessmentSource&&<p className="assessment-origin">{t('assessment.reassessmentOf')}: <bdi>{assessmentName(reassessmentSource,t)}</bdi> · {t('dashboard.assessmentLabel',{id:assessmentReference(reassessmentSource.id)})}</p>}
           {facility?<div className="registered-facility"><div className="facility-mark"><Building2 size={20}/></div><div><b><bdi>{facility.name}</bdi></b><small>{facilityType(facility,t)} · {t('facility.makkahCity')}</small></div><button type="button" className="text-btn" onClick={editFacility}><Pencil size={16}/>{i18n.language==='ar'?'تعديل بيانات المنشأة':'Edit Facility Details'}</button></div>:<div className="form-error">{i18n.language==='ar'?'يجب تسجيل المنشأة قبل إنشاء تقييم':'Facility registration is required before creating an assessment'}</div>}
           <div className="form-grid spacious assessment-detail-fields"><label className="span-2"><span>{t('assessment.name')} <span aria-hidden="true">*</span></span><input ref={nameInput} dir="auto" required maxLength={160} value={form.name} placeholder={t('assessment.namePlaceholder')} aria-invalid={Boolean(nameError)} aria-describedby={`assessment-name-help${nameError?' assessment-name-error':''}`} onChange={e=>{setForm({...form,name:e.target.value});setNameError('')}}/><small id="assessment-name-help">{t('assessment.nameHelp')}</small>{nameError&&<small id="assessment-name-error" className="assessment-name-error" role="alert">{nameError}</small>}</label></div>
           <div className="form-grid spacious assessment-detail-fields"><label>{t('assessment.date')}<input type="date" value={form.date} onChange={e=>setForm({...form,date:e.target.value})}/></label><label className="span-2">{t('assessment.notes')}<textarea value={form.notes} onChange={e=>setForm({...form,notes:e.target.value})}/></label></div></div>}
@@ -912,7 +918,7 @@ function NewAssessment(){
     </small>}<span>{t(`categories.${key}Description`)}</span></div><span className="category-check">{selected.includes(key)&&<Check size={15}/>}</span></button>})}</div></div>}
         {step===3&&<div><div className="section-heading"><p className="eyebrow">03</p><h2>{t('assessment.images')}</h2><p>{t('assessment.uploadText')}</p></div>
           {selected[0]&&<section className="photography-guidance" aria-labelledby="photography-guidance-title"><h3>{t('assessment.photoHeading')}</h3><h4 id="photography-guidance-title">{guidance[selected[0]].title}</h4><ul>{guidance[selected[0]].items.map(item=><li key={item}>{item}</li>)}</ul><p className="guidance-privacy">{i18n.language==='ar'?'تجنّب تصوير الأشخاص أو لوحات المركبات أو الوثائق الشخصية.':'Avoid identifiable people, vehicle plates, and private documents.'}</p></section>}
-          <div className="dropzone" onDragOver={e=>e.preventDefault()} onDrop={e=>{e.preventDefault();addFiles(e.dataTransfer.files)}}><div className="upload-icon"><UploadCloud size={28}/></div><h3>{t('assessment.uploadTitle')}</h3><p>{t('assessment.uploadText')} · JPG, JPEG, PNG · {i18n.language==='ar'?'حتى 10 ميجابايت':'Up to 10 MB'}</p><button type="button" className="secondary" onClick={()=>input.current?.click()}><Plus size={16}/>{t('assessment.browse')}</button><input ref={input} hidden aria-label={t('assessment.browse')} type="file" accept=".jpg,.jpeg,.png,image/jpeg,image/png" multiple onChange={e=>addFiles(e.target.files)}/></div>{files.length>0&&<div className="image-grid">{files.map(f=><div className="image-thumb" key={f.id}><ImagePreview id={f.id} alt={f.filename}/><button type="button" aria-label={i18n.language==='ar'?`إزالة ${f.filename}`:`Remove ${f.filename}`} onClick={()=>removeImage(f.id)}><X size={15}/></button><span>{f.filename}</span></div>)}</div>}</div>}
+          <div className="dropzone" onDragOver={e=>e.preventDefault()} onDrop={e=>{e.preventDefault();addFiles(e.dataTransfer.files)}}><div className="upload-icon"><UploadCloud size={28}/></div><h3>{t('assessment.uploadTitle')}</h3><p>{t('assessment.uploadText')} · JPG, JPEG, PNG · {i18n.language==='ar'?'حتى 10 ميجابايت':'Up to 10 MB'}</p><button type="button" className="secondary" onClick={()=>input.current?.click()}><Plus size={16}/>{t('assessment.browse')}</button><input ref={input} hidden aria-label={t('assessment.browse')} type="file" accept=".jpg,.jpeg,.png,image/jpeg,image/png" multiple onChange={e=>addFiles(e.target.files)}/></div>{files.length>0&&<div className="image-grid">{files.map(f=><div className="image-thumb" key={f.id}><ImagePreview id={f.id} alt={f.filename}/><button type="button" aria-label={i18n.language==='ar'?`إزالة ${f.filename}`:`Remove ${f.filename}`} onClick={()=>setDeleteImageId(f.id)}><X size={15}/></button><span>{f.filename}</span></div>)}</div>}</div>}
         {step===4&&<MeasurementStep category={selected[0]||'ramps'} values={measurements} setValues={setMeasurements}/>}
         {step===5&&<div className="run-step"><div className="run-symbol"><ClipboardCheck size={34}/></div><h2>{t('analysis.title')}</h2><p>{t('analysis.readyText')}</p><div className={`analysis-availability ${analysisAvailable?'available':'unavailable'}`} role="status" aria-live="polite">{analysisAvailable===null?t('analysis.checking'):analysisAvailable?t('analysis.available'):t('analysis.unavailable')}</div><button type="button" className="text-btn" onClick={refreshAnalysisAvailability}>{t('analysis.checkAgain')}</button><div className="run-summary"><span><b><bdi>{form.name}</bdi></b><small>{form.facility} · {selected.map(c=>t(`categories.${c}`)).join('، ')}</small></span><span><b>{files.length}</b><small>{i18n.language==='ar'?'صورة مرفوعة':'uploaded photos'}</small></span></div></div>}
         {error&&<div className="form-error" role="alert">{error}</div>}
@@ -998,25 +1004,28 @@ function HistoryPage(){
   const {t,i18n}=useTranslation();const navigate=useNavigate();const [items,setItems]=useState<Assessment[]>([]);const [query,setQuery]=useState('');const [filter,setFilter]=useState('all');const [error,setError]=useState('');const [editingId,setEditingId]=useState<number|null>(null)
   useEffect(()=>{api('/assessments').then(setItems).catch(()=>setError(t('common.loadError')))},[t])
   const filtered=items.filter(a=>(assessmentName(a,t).toLowerCase().includes(query.toLowerCase())||a.facility_name.toLowerCase().includes(query.toLowerCase())||a.categories.some(c=>t(`categories.${c}`).toLowerCase().includes(query.toLowerCase())))&&(filter==='all'||a.status===filter))
-  const remove=async(id:number)=>{if(!confirm(t('common.delete')+'?'))return;try{await api(`/assessments/${id}`,{method:'DELETE'});setItems(v=>v.filter(a=>a.id!==id))}catch{setError(t('common.actionError'))}}
-  return <><PageHead title={t('nav.history')}/>{error&&<div className="form-error" role="alert">{error}</div>}<section className="card table-card"><div className="table-tools"><div className="search-box"><Search size={18}/><input aria-label={t('common.search')} placeholder={t('common.search')} value={query} onChange={e=>setQuery(e.target.value)}/></div><select aria-label={t('common.filter')} value={filter} onChange={e=>setFilter(e.target.value)}><option value="all">{t('common.filter')}</option><option value="draft">{t('common.draft')}</option><option value="completed">{t('common.completed')}</option><option value="verification">{t('common.additionalInfo')}</option><option value="failed">{t('common.analysisFailed')}</option></select></div><div className="table-wrap"><table><thead><tr><th>{t('assessment.name')}</th><th>{t('common.facility')}</th><th>{t('common.category')}</th><th>{t('common.date')}</th><th>{t('common.status')}</th><th>{t('common.actions')}</th></tr></thead><tbody>{filtered.map(a=><tr key={a.id}><td>{editingId===a.id?<AssessmentNameEditor assessment={a} onCancel={()=>setEditingId(null)} onSaved={name=>{setItems(items=>items.map(item=>item.id===a.id?{...item,assessment_name:name}:item));setEditingId(null)}}/>:<><button className="link" onClick={()=>navigate(a.status==='draft'?`/new?resume=${a.id}`:`/assessment/${a.id}`)}><bdi>{assessmentName(a,t)}</bdi></button>{a.assessment_name&&<small className="assessment-reference">{t('dashboard.assessmentLabel',{id:a.id})}</small>}</>}</td><td><bdi>{a.facility_name}</bdi></td><td>{a.categories.map(c=>t(`categories.${c}`)).join('، ')}</td><td>{displayDate(a.assessment_date,i18n.language)}</td><td><Status status={a.status}/></td><td><HistoryActions assessment={a} onRename={()=>setEditingId(a.id)} onDelete={()=>remove(a.id)}/></td></tr>)}</tbody></table></div>{filtered.length===0&&<div className="empty"><Search size={28}/><b>{t('reports.empty')}</b></div>}</section></>
+  const [deleteId,setDeleteId]=useState<number|null>(null)
+  const remove=async(id:number)=>{setDeleteId(null);try{await api(`/assessments/${id}`,{method:'DELETE'});setItems(v=>v.filter(a=>a.id!==id))}catch{setError(t('common.actionError'))}}
+  return <>{deleteId!==null&&<ConfirmDialog ar={i18n.language==='ar'} title={i18n.language==='ar'?'حذف التقييم؟':'Delete assessment?'} description={i18n.language==='ar'?'سيُحذف التقييم وصوره المحفوظة. لا يمكن التراجع عن هذا الإجراء.':'The assessment and its images will be deleted. This cannot be undone.'} onCancel={()=>setDeleteId(null)} onConfirm={()=>remove(deleteId)}/>}<PageHead title={t('nav.history')}/>{error&&<div className="form-error" role="alert">{error}</div>}<section className="card table-card"><div className="table-tools"><div className="search-box"><Search size={18}/><input aria-label={t('common.search')} placeholder={t('common.search')} value={query} onChange={e=>setQuery(e.target.value)}/></div><select aria-label={t('common.filter')} value={filter} onChange={e=>setFilter(e.target.value)}><option value="all">{t('common.filter')}</option><option value="draft">{t('common.draft')}</option><option value="completed">{t('common.completed')}</option><option value="verification">{t('common.additionalInfo')}</option><option value="failed">{t('common.analysisFailed')}</option></select></div><div className="table-wrap"><table><thead><tr><th>{t('assessment.name')}</th><th>{t('common.facility')}</th><th>{t('common.category')}</th><th>{t('common.date')}</th><th>{t('common.status')}</th><th>{t('common.actions')}</th></tr></thead><tbody>{filtered.map(a=><tr key={a.id}><td>{editingId===a.id?<AssessmentNameEditor assessment={a} onCancel={()=>setEditingId(null)} onSaved={name=>{setItems(items=>items.map(item=>item.id===a.id?{...item,assessment_name:name}:item));setEditingId(null)}}/>:<><button className="link" onClick={()=>navigate(a.status==='draft'?`/new?resume=${a.id}`:`/assessment/${a.id}`)}><bdi>{assessmentName(a,t)}</bdi></button>{a.assessment_name&&<small className="assessment-reference">{t('dashboard.assessmentLabel',{id:assessmentReference(a.id)})}</small>}</>}</td><td><bdi>{a.facility_name}</bdi></td><td>{a.categories.map(c=>t(`categories.${c}`)).join('، ')}</td><td>{displayDate(a.assessment_date,i18n.language)}</td><td><Status status={a.status}/></td><td><HistoryActions assessment={a} onRename={()=>setEditingId(a.id)} onDelete={()=>setDeleteId(a.id)}/></td></tr>)}</tbody></table></div>{filtered.length===0&&<div className="empty"><Search size={28}/><b>{t('reports.empty')}</b></div>}</section></>
 }
 
 function ImagePreview({id,alt}:{id:number,alt:string}){
   const [src,setSrc]=useState('')
-  useEffect(()=>{let active=true;let objectUrl='';const run=async()=>{const token=getToken();const r=await demoFetch(`${API}/images/${id}/file`,{headers:token?{Authorization:`Bearer ${token}`}:{}});if(r.ok){const blob=await r.blob();if(active){objectUrl=URL.createObjectURL(blob);setSrc(objectUrl)}}};run();return()=>{active=false;if(objectUrl)URL.revokeObjectURL(objectUrl)}},[id])
-  return src?<img src={src} alt={alt}/>:<div className="no-image"><ImageIcon size={34}/></div>
+  useEffect(()=>{let active=true;let objectUrl='';setSrc('');const run=async()=>{const token=getToken();const r=await demoFetch(`${API}/images/${id}/file`,{headers:token?{Authorization:`Bearer ${token}`}:{}});if(r.ok){const blob=await r.blob();if(active){objectUrl=URL.createObjectURL(blob);setSrc(objectUrl)}}};run().catch(()=>{if(active)setSrc('')});return()=>{active=false;if(objectUrl)URL.revokeObjectURL(objectUrl)}},[id])
+  return src?<img src={src} alt={alt} onError={()=>setSrc('')}/>:<div className="no-image"><ImageIcon size={34}/></div>
 }
 
 
-function RampDetectionPreview({id,detections,arabic}:{
-  id:number,
+function RampDetectionPreview({id,sourceUrl,detections,arabic}:{
+  id?:number,
+  sourceUrl?:string,
   detections:any[],
   arabic:boolean
 }){
   const [src,setSrc]=useState('')
   const [dimensions,setDimensions]=useState({width:0,height:0})
   const [failed,setFailed]=useState(false)
+  const [zoom,setZoom]=useState(false)
 
   useEffect(()=>{
     let active=true
@@ -1026,6 +1035,7 @@ function RampDetectionPreview({id,detections,arabic}:{
     setFailed(false)
     setDimensions({width:0,height:0})
 
+    if(sourceUrl){setSrc(sourceUrl);return}
     const token=getToken()
 
     demoFetch(`${API}/images/${id}/file`,{
@@ -1046,7 +1056,7 @@ function RampDetectionPreview({id,detections,arabic}:{
       active=false
       if(objectUrl)URL.revokeObjectURL(objectUrl)
     }
-  },[id])
+  },[id,sourceUrl])
 
   const colors=['#D4A447','#4286B5']
 
@@ -1078,11 +1088,7 @@ function RampDetectionPreview({id,detections,arabic}:{
 
   const hasLines=detections.some(item=>validLines(item).length>0)
 
-  return <article className="ai-detection-card">
-
-    <div className="ai-visual-panel">
-
-      <div className="ai-detection-image">
+  const visual=<div className="ai-detection-image">
 
         {failed&&<p className="ai-image-message">
           {arabic?'تعذّر تحميل الصورة.':'Image unavailable.'}
@@ -1117,7 +1123,7 @@ function RampDetectionPreview({id,detections,arabic}:{
             const [x1,y1,x2,y2]=box
 
             const fontSize=Math.max(12,dimensions.width*0.023)
-            const badgeWidth=fontSize*8.2
+            const badgeWidth=fontSize*4.6
             const badgeX=Math.max(0,Math.min(x1,dimensions.width-badgeWidth))
             const badgeY=Math.max(0,y1-fontSize*1.6)
 
@@ -1149,8 +1155,9 @@ function RampDetectionPreview({id,detections,arabic}:{
                 fontSize={fontSize}
                 fill="white"
                 direction="ltr"
+                textAnchor="start"
               >
-                {arabic?'منحدر':'Ramp'} {confidenceLabel(item)}
+                {confidenceLabel(item)}
               </text>
 
               {validLines(item).map((line:any,i:number)=>{
@@ -1241,6 +1248,9 @@ function RampDetectionPreview({id,detections,arabic}:{
 
       </div>
 
+  return <article className="ai-detection-card"><div className="ai-visual-panel">
+    <div className="analysis-zoom-wrap">{visual}{src&&!failed&&<button className="analysis-zoom secondary" type="button" onClick={()=>setZoom(true)} aria-label={arabic?'تكبير صورة التحليل':'Enlarge analysis image'}><Search size={16}/></button>}</div>
+    {zoom&&<PresentationDialog title={arabic?'صورة التحليل':'Analysis image'} closeLabel={arabic?'إغلاق':'Close'} wide onClose={()=>setZoom(false)}>{visual}</PresentationDialog>}
       <div className="ai-image-legend">
 
         {detections.length>0&&<span>
@@ -1434,7 +1444,7 @@ function AssessmentPage(){
         return arabic?'محسوب من القياسات المدخلة':'Calculated from user-provided measurements';
     const sourceKey:Record<string,string>={'user-provided':'userProvided','ai-estimated':'modelEstimated','model_estimated':'modelEstimated',verified:'verified',missing:'missing'};return t(`results.sources.${sourceKey[source]||'unknown'}`)}
     const criterionStatusClass=(status:string)=>status==='meets'?'meets':status==='does_not_meet'?'notMeet':'verify'
-  return <><PageHead title={assessmentName(assessment,t)} subtitle={`${t('dashboard.assessmentLabel',{id:assessment.id})} · ${assessment.facility_name} · ${displayDate(assessment.assessment_date,i18n.language)} · ${assessment.categories.map((c:string)=>t(`categories.${c}`)).join(' · ')}`} action={<div className="page-actions"><Status status={assessment.status}/><button className="secondary" onClick={()=>setRenaming(true)}>{t('assessment.rename')}</button><button className="secondary" onClick={()=>navigate(`/new?reassess=${assessment.id}`)}><RefreshCw size={16}/>{i18n.language==='ar'?'إعادة التقييم':'Start Reassessment'}</button><button className="secondary" onClick={()=>navigate('/reports')}><FileText size={17}/>{t('nav.reports')}</button></div>}/>{renaming&&<section className="card assessment-rename-card"><AssessmentNameEditor assessment={assessment} onCancel={()=>setRenaming(false)} onSaved={name=>{setAssessment((current:Assessment)=>({...current,assessment_name:name}));setRenaming(false)}}/></section>}<div className="tabs"><button className={tab==='results'?'active':''} onClick={()=>setTab('results')}>{t('results.title')}</button><button className={tab==='images'?'active':''} onClick={()=>setTab('images')}>{t('assessment.images')}</button></div>
+  return <><PageHead title={assessmentName(assessment,t)} subtitle={`${t('dashboard.assessmentLabel',{id:assessmentReference(assessment.id)})} · ${assessment.facility_name} · ${displayDate(assessment.assessment_date,i18n.language)} · ${assessment.categories.map((c:string)=>t(`categories.${c}`)).join(' · ')}`} action={<div className="page-actions"><Status status={assessment.status}/><button className="secondary" onClick={()=>setRenaming(true)}>{t('assessment.rename')}</button><button className="secondary" onClick={()=>navigate(`/new?reassess=${assessment.id}`)}><RefreshCw size={16}/>{i18n.language==='ar'?'إعادة التقييم':'Start Reassessment'}</button><button className="secondary" onClick={()=>navigate('/reports')}><FileText size={17}/>{t('nav.reports')}</button></div>}/>{renaming&&<section className="card assessment-rename-card"><AssessmentNameEditor assessment={assessment} onCancel={()=>setRenaming(false)} onSaved={name=>{setAssessment((current:Assessment)=>({...current,assessment_name:name}));setRenaming(false)}}/></section>}<div className="tabs"><button className={tab==='results'?'active':''} onClick={()=>setTab('results')}>{t('results.title')}</button><button className={tab==='images'?'active':''} onClick={()=>setTab('images')}>{t('assessment.images')}</button></div>
     {tab==='images'?<section className="assessment-detail-grid"><div className="card image-gallery">{images.length?images.map(img=><div className="detail-image" key={img.id}><ImagePreview id={img.id} alt={img.filename}/><div><b>{t(`categories.${img.category||assessment.categories[0]||'ramps'}`)}</b><span>{img.filename}</span></div></div>):<div className="empty"><ImageIcon size={30}/><b>{t('analysis.noImages')}</b></div>}</div><aside className="card detail-summary"><h2>{t('assessment.stepInfo')}</h2><dl><dt>{t('assessment.name')}</dt><dd><bdi>{assessmentName(assessment,t)}</bdi></dd><dt>{t('common.facility')}</dt><dd><bdi>{assessment.facility_name}</bdi></dd><dt>{t('facility.publicId')}</dt><dd><bdi>{assessment.facility_public_id||'—'}</bdi></dd><dt>{t('assessment.facilityType')}</dt><dd>{facilityTypeKeys[assessment.facility_type]?t(`facility.${facilityTypeKeys[assessment.facility_type]}`):assessment.facility_type||'—'}</dd><dt>{t('assessment.location')}</dt><dd><bdi>{assessment.location||'—'}</bdi></dd><dt>{t('assessment.date')}</dt><dd>{displayDate(assessment.assessment_date,i18n.language)}</dd></dl></aside></section>:<section>
       {results.some(result=>result.type==='demo')&&<div className="demo-banner"><AlertTriangle size={17}/>{i18n.language==='ar'?'هذه نتائج توضيحيّة لمنشأة تجريبيّة وليست نتائج حقيقيّة.':'These illustrative results belong to a demo facility and are not real findings.'}</div>}
 
@@ -1527,6 +1537,8 @@ function CriterionStatus({status}:{status:string}){const {t}=useTranslation();co
 
 function ReportsPage(){
   const {t,i18n}=useTranslation();const [items,setItems]=useState<ReportAssessment[]>([]);const [query,setQuery]=useState('');const [downloadError,setDownloadError]=useState('')
+  const [preview,setPreview]=useState<{report:ReportAssessment,filename:string,pages:string[],blob:Blob}|null>(null)
+  const [rendering,setRendering]=useState<number|null>(null)
   const refresh=async()=>{
     const [assessments,reports]=await Promise.all([api('/assessments'),api('/reports')])
     const generated=new Map<number,ReportAssessment>(reports.map((report:ReportAssessment)=>[report.id,report]))
@@ -1535,7 +1547,8 @@ function ReportsPage(){
   useEffect(()=>{refresh().catch(()=>setDownloadError(t('common.loadError')))},[t])
   
 const download=async(a:ReportAssessment)=>{
-  setDownloadError('')
+  if(rendering!==null)return
+  setRendering(a.id);setDownloadError('')
   try{
     await printDemoReport(a,i18n.language)
 
@@ -1555,14 +1568,25 @@ const download=async(a:ReportAssessment)=>{
         ? error.message
         : t('reports.downloadError')
     )
-  }
+  } finally {setRendering(null)}
+}
+const openPreview=async(a:ReportAssessment)=>{
+  if(rendering!==null)return
+  setRendering(a.id);setDownloadError('')
+  try{const output=await printDemoReport(a,i18n.language,true);setPreview({report:a,...output})}catch{setDownloadError(t('reports.downloadError'))}finally{setRendering(null)}
+}
+const savePreview=async()=>{
+  if(!preview)return
+  const url=URL.createObjectURL(preview.blob);const link=document.createElement('a');link.href=url;link.download=preview.filename;document.body.appendChild(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);
+  try{await api('/reports',{method:'POST',body:JSON.stringify({assessment_id:preview.report.id})});await refresh()}catch{setDownloadError(t('reports.downloadError'))}
+  setPreview(null)
 }
 
   const filtered=items.filter(a=>assessmentName(a,t).toLowerCase().includes(query.toLowerCase())||a.facility_name.toLowerCase().includes(query.toLowerCase())||a.categories.some(c=>t(`categories.${c}`).toLowerCase().includes(query.toLowerCase())))
-  return <><PageHead title={t('reports.title')} subtitle={t('reports.subtitle')}/>{downloadError&&<div className="form-error" role="alert">{downloadError}</div>}<section className="card table-card"><div className="table-tools"><div className="search-box"><Search size={18}/><input aria-label={t('common.search')} placeholder={t('common.search')} value={query} onChange={e=>setQuery(e.target.value)}/></div><button className="secondary" onClick={()=>window.print()}><Printer size={17}/>{i18n.language==='ar'?'طباعة قائمة التقارير':'Print Reports List'}</button></div><div className="table-wrap"><table><thead><tr><th>{t('assessment.name')}</th><th>{t('common.facility')}</th><th>{t('common.category')}</th>
+  return <>{preview&&<PresentationDialog wide title={i18n.language==='ar'?'معاينة التقرير':'Report preview'} closeLabel={i18n.language==='ar'?'إغلاق':'Close'} onClose={()=>setPreview(null)}><div className="report-preview-pages">{preview.pages.map((page,index)=><img key={index} className="report-preview-image" src={page} alt={(i18n.language==='ar'?'صفحة ':'Page ')+(index+1)}/>)}</div><div className="report-preview-actions"><button className="primary" onClick={savePreview}><Download size={17}/>{t('common.download')}</button></div></PresentationDialog>}<PageHead title={t('reports.title')} subtitle={t('reports.subtitle')}/>{downloadError&&<div className="form-error" role="alert">{downloadError}</div>}<section className="card table-card"><div className="table-tools"><div className="search-box"><Search size={18}/><input aria-label={t('common.search')} placeholder={t('common.search')} value={query} onChange={e=>setQuery(e.target.value)}/></div><button className="secondary" onClick={()=>window.print()}><Printer size={17}/>{i18n.language==='ar'?'طباعة قائمة التقارير':'Print Reports List'}</button></div><div className="table-wrap"><table><thead><tr><th>{t('assessment.name')}</th><th>{t('common.facility')}</th><th>{t('common.category')}</th>
 <th>{i18n.language==='ar'?'تاريخ التقييم':'Assessment date'}</th>
 <th>{i18n.language==='ar'?'آخر إنشاء للتقرير':'Last generated'}</th>
-<th>{t('reports.reference')}</th><th>{t('reports.type')}</th><th>{t('common.status')}</th><th>{t('common.actions')}</th></tr></thead><tbody>{filtered.map(a=><tr key={a.id}><td><bdi>{assessmentName(a,t)}</bdi>{a.assessment_name&&<small className="assessment-reference">{t('dashboard.assessmentLabel',{id:a.id})}</small>}</td><td><bdi>{a.facility_name}</bdi></td><td>{a.categories.map(c=>t(`categories.${c}`)).join('، ')}</td><td>{displayDate(a.assessment_date,i18n.language)}</td>
+<th>{t('reports.reference')}</th><th>{t('reports.type')}</th><th>{t('common.status')}</th><th>{t('common.actions')}</th></tr></thead><tbody>{filtered.map(a=><tr key={a.id}><td><bdi>{assessmentName(a,t)}</bdi>{a.assessment_name&&<small className="assessment-reference">{t('dashboard.assessmentLabel',{id:assessmentReference(a.id)})}</small>}</td><td><bdi>{a.facility_name}</bdi></td><td>{a.categories.map(c=>t(`categories.${c}`)).join('، ')}</td><td>{displayDate(a.assessment_date,i18n.language)}</td>
 <td>
   <bdi>
     {a.generated_at
@@ -1582,7 +1606,7 @@ const download=async(a:ReportAssessment)=>{
       : '—'}
   </bdi>
 </td>
-<td><bdi>{a.reference||t('reports.notGenerated')}</bdi></td><td>{t(`reports.types.${a.status==='completed'?'completed':a.status==='verification'?'verification':a.status==='failed'?'failed':'draft'}`)}</td><td><Status status={a.status}/></td><td><button className="secondary report-download" onClick={()=>download(a)} aria-label={`${a.reference?t('common.download'):t('reports.generate')} — ${assessmentName(a,t)}`}><Download size={16}/>{a.reference?t('common.download'):t('reports.generate')}</button></td></tr>)}</tbody></table></div>{filtered.length===0&&<div className="empty"><FileText size={30}/><b>{t('reports.empty')}</b></div>}</section></>
+<td><bdi>{a.reference||t('reports.notGenerated')}</bdi></td><td>{t(`reports.types.${a.status==='completed'?'completed':a.status==='verification'?'verification':a.status==='failed'?'failed':'draft'}`)}</td><td><Status status={a.status}/></td><td><div className="report-action-stack"><button className="secondary report-download" disabled={rendering!==null} onClick={()=>openPreview(a)}>{rendering===a.id?(i18n.language==='ar'?'جارٍ التحضير…':'Preparing…'):(i18n.language==='ar'?'معاينة':'Preview')}</button><button className="secondary report-download" disabled={rendering!==null} onClick={()=>download(a)} aria-label={`${a.reference?t('common.download'):t('reports.generate')} — ${assessmentName(a,t)}`}><Download size={16}/>{a.reference?t('common.download'):t('reports.generate')}</button></div></td></tr>)}</tbody></table></div>{filtered.length===0&&<div className="empty"><FileText size={30}/><b>{t('reports.empty')}</b></div>}</section></>
 }
 
 function StandardsPage(){
@@ -1748,13 +1772,9 @@ function LocalDataSettings() {
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
 
+  const [confirmClear,setConfirmClear]=useState(false)
   const clear = async () => {
-    const confirmed = window.confirm(ar
-      ? 'هل تريد حذف جميع التقييمات والصور والنتائج المحفوظة محليًا؟ لا يمكن التراجع عن هذا الإجراء.'
-      : 'Delete all locally stored assessments, images and results? This action cannot be undone.'
-    )
-
-    if (!confirmed) return
+    setConfirmClear(false)
 
     setBusy(true)
     setError('')
@@ -1771,6 +1791,7 @@ function LocalDataSettings() {
 
   return (
     <section className="local-data-settings">
+      {confirmClear&&<ConfirmDialog ar={ar} title={ar?'مسح البيانات المحلية؟':'Clear local data?'} description={ar?'ستُحذف جميع التقييمات والصور والنتائج المحفوظة محليًا. لا يمكن التراجع.':'All local assessments, images and results will be permanently deleted.'} onCancel={()=>setConfirmClear(false)} onConfirm={clear}/>}
       <h2>{ar ? 'البيانات المحلية' : 'Local data'}</h2>
 
       <p>
@@ -1782,7 +1803,7 @@ function LocalDataSettings() {
       <button
         type="button"
         disabled={busy}
-        onClick={clear}
+        onClick={()=>setConfirmClear(true)}
         className="local-data-clear"
       >
         {ar ? 'مسح البيانات المحلية' : 'Clear local data'}

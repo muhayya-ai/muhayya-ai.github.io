@@ -1,3 +1,4 @@
+import { assessmentReference, reportReference } from './presentationReferences'
 import html2canvas from 'html2canvas'
 import { jsPDF } from 'jspdf'
 import { demoFetch } from './demoApi'
@@ -6,7 +7,7 @@ import labels from './reportLabels.json'
 import headingFont from './assets/fonts/ThmanyahSerifDisplay-Black.otf?url'
 type Report = {id:number;assessment_name:string|null;facility_name:string;facility_type?:string;facility_public_id?:string;location?:string;assessment_date:string;categories:string[];measurements?:Record<string,string>;notes?:string;status?:string;readiness_score?:number|null}
 const esc=(v:unknown)=>String(v??'—').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]||c))
-export async function printDemoReport(a:Report,lang:string){
+export async function printDemoReport(a:Report,lang:string,preview=false){
  
 const frame = document.createElement('iframe');
 
@@ -26,7 +27,7 @@ try{
  const ar=lang.startsWith('ar'), tr=(x:string,y:string)=>ar?x:y, base=new URL(import.meta.env.BASE_URL,location.origin).href;
  const label=(group:Record<string,string[]>,key:string)=>group[key]?.[ar?0:1]||key;
  const title=tr('تقرير التقييم الأوليّ لإمكانيّة الوصول','Preliminary Accessibility Assessment Report');
- const ref=`DEMO-${a.id}`, date=new Intl.DateTimeFormat('sv-SE',{
+ const ref=reportReference(a.id), date=new Intl.DateTimeFormat('sv-SE',{
   timeZone:'Asia/Riyadh',
   year:'numeric',
   month:'2-digit',
@@ -35,7 +36,7 @@ try{
   minute:'2-digit',
   hourCycle:'h23'
 }).format(new Date())+' (UTC+3)';
- const rows=[[tr('اسم التقييم','Assessment Name'),a.assessment_name||ref],[tr('المنشأة','Facility'),a.facility_name],[tr('نوع المنشأة','Facility type'),label(labels.FACILITY_LABELS,a.facility_type||'—')],[tr('المدينة','City'),tr('مكة المكرمة','Makkah')],
+ const rows=[[tr('اسم التقييم','Assessment Name'),a.assessment_name||assessmentReference(a.id)],[tr('المنشأة','Facility'),a.facility_name],[tr('نوع المنشأة','Facility type'),label(labels.FACILITY_LABELS,a.facility_type||'—')],[tr('المدينة','City'),tr('مكة المكرمة','Makkah')],
     [tr('معرّف المنشأة','Facility ID'),a.facility_public_id||'—'],[tr('تاريخ التقييم','Assessment date'),a.assessment_date],[tr('حالة التقييم','Assessment status'),a.status==='completed'
       ? tr('مكتمل','Completed')
       : a.status==='verification'
@@ -85,7 +86,8 @@ const localize = (value:unknown):string => {
   return translations[text]||text;
 };
 
-const measurements=Object.entries(a.measurements||{}).filter(([k,v])=>!k.endsWith('_source')&&v!==''&&v!=null).map(([k,v])=>`<tr><td>${esc(label(labels.MEASUREMENT_LABELS,k))}</td><td dir="${ar?'rtl':'ltr'}"><span dir="ltr" style="display:inline-block;unicode-bidi:isolate">${esc(['ramp_width','ramp_rise','ramp_run'].includes(k)?Number((Number(v)*10).toPrecision(12)):v)}</span> <span dir="${ar?'rtl':'ltr'}" style="display:inline-block;unicode-bidi:isolate;letter-spacing:normal">${esc(units[k]||'')}</span></td><td>${tr('إدخال المستخدم','User-provided')}</td><td>${tr('يتطلّب التحقّق','Requires verification')}</td></tr>`).join('');
+const formatMeasurement=(value:unknown,unit:string)=>value==null||value===''?'—':unit==='%'?`<span class="pdf-ltr-value" dir="ltr">${esc(value)}%</span>`:`<span class="pdf-ltr-value" dir="ltr">${esc(value)}</span> ${esc(unit)}`;
+const measurements=Object.entries(a.measurements||{}).filter(([k,v])=>!k.endsWith('_source')&&v!==''&&v!=null).map(([k,v])=>`<tr><td>${esc(label(labels.MEASUREMENT_LABELS,k))}</td><td>${formatMeasurement(['ramp_width','ramp_rise','ramp_run'].includes(k)?Number((Number(v)*10).toPrecision(12)):v,units[k]||'')}</td><td>${tr('إدخال المستخدم','User-provided')}</td><td>${tr('يتطلّب التحقّق','Requires verification')}</td></tr>`).join('');
  
  const response = await demoFetch(
    `/api/assessments/${a.id}/results`
@@ -110,11 +112,11 @@ const measurements=Object.entries(a.measurements||{}).filter(([k,v])=>!k.endsWit
  ).length;
 
  const readiness = evaluated.length
-   ? (meets / evaluated.length * 100).toFixed(2) + '%'
+   ? Number((meets / evaluated.length * 100).toFixed(2)) + '%'
    : '—';
 
  const coverage = criteria.length
-   ? (evaluated.length / criteria.length * 100).toFixed(2) + '%'
+   ? Number((evaluated.length / criteria.length * 100).toFixed(2)) + '%'
    : '0%';
 
  const statusLabel = (status:string) =>
@@ -133,7 +135,7 @@ const measurements=Object.entries(a.measurements||{}).filter(([k,v])=>!k.endsWit
  const criterionRows = criteria.map(c=>`
    <tr>
      <td>${esc(criterionNames[c.identifier]?.[ar?0:1] || c.identifier)}</td>
-     <td>${esc(c.measured_value)} ${esc(localize(c.measurement_unit||''))}</td>
+     <td>${formatMeasurement(c.measured_value,localize(c.measurement_unit||''))}</td>
      <td>${esc(statusLabel(c.status))}</td>
      <td>${esc(localize(c.applicable_requirement))}
     <small style="display:block;font-size:7pt;color:#718078">
@@ -260,7 +262,7 @@ const photos = await Promise.all(images.map(async i => {
 
     ctx.font = `bold ${fontSize}px sans-serif`;
 
-    const tag = `Ramp ${confidence}`;
+    const tag = ar ? confidence : `Ramp ${confidence}`;
     const tagWidth = ctx.measureText(tag).width + 16;
     const tagY = Math.max(0,y1-fontSize-12);
 
@@ -338,7 +340,7 @@ const photos = await Promise.all(images.map(async i => {
 
 const fonts=['dm-sans-latin-400-normal','dm-sans-latin-700-normal','ibm-plex-sans-arabic-arabic-400-normal','ibm-plex-sans-arabic-arabic-600-normal','ibm-plex-sans-arabic-latin-400-normal','ibm-plex-sans-arabic-latin-600-normal'].map(f=>`@font-face{font-family:'${f.startsWith('dm')?'DM Sans':'IBM Plex Sans Arabic'}';font-weight:${f.match(/-(\d+)-normal/)?.[1]};src:url('${base}report_fonts/${f}.woff2');unicode-range:${f.includes('-arabic-arabic-')?'U+0600-06FF,U+0750-077F,U+08A0-08FF,U+FB50-FDFF,U+FE70-FEFF':'U+0000-024F,U+2000-206F'};}`).join('');
  const section=(name:string,body:string)=>`<section><h2>${name}</h2>${body}</section>`;
- w.document.open();w.document.write(`<!doctype html><html lang="${ar?'ar':'en'}" dir="${ar?'rtl':'ltr'}"><head><meta charset="utf-8"><title>${esc(title)} — ${ref}</title><style>${fonts}@font-face{font-family:Thmanyah;src:url('${new URL(headingFont,location.href).href}');font-weight:900}${css}body{print-color-adjust:exact;-webkit-print-color-adjust:exact}@media screen{body{max-width:210mm;margin:20px auto;padding:16mm 18mm;border:1px solid #B7A078}.toolbar{margin-bottom:20px}}@media print{.toolbar{display:none}}button{background:#244638;color:white;border:0;border-radius:8px;padding:12px 20px;cursor:pointer}</style></head><body><div class="toolbar"><button id="print">${tr('حفظ بصيغة PDF / طباعة','Save as PDF / Print')}</button></div><header><div class="masthead"><img class="logo" src="${base}muhayya-logo-transparent.png" alt="MUHAYYA"><div class="brand">${tr('مُهَيَّأ','MUHAYYA')}</div></div><h1>${title}</h1><div class="report-meta">${ref} · ${date} <span class="status">${a.status==='completed'
+ w.document.open();w.document.write(`<!doctype html><html lang="${ar?'ar':'en'}" dir="${ar?'rtl':'ltr'}"><head><meta charset="utf-8"><title>${esc(title)} — ${ref}</title><style>${fonts}@font-face{font-family:Thmanyah;src:url('${new URL(headingFont,location.href).href}');font-weight:900}${css}body{print-color-adjust:exact;-webkit-print-color-adjust:exact}@media screen{body{max-width:210mm;margin:20px auto;padding:16mm 18mm;border:1px solid #B7A078}.toolbar{margin-bottom:20px}}@media print{.toolbar{display:none}}button{background:#244638;color:white;border:0;border-radius:8px;padding:12px 20px;cursor:pointer}</style></head><body><div class="toolbar"><button id="print">${tr('حفظ بصيغة PDF / طباعة','Save as PDF / Print')}</button></div><header><div class="masthead"><img class="logo" src="${base}muhayya-logo-transparent.png" alt="MUHAYYA"><div class="brand">${tr('مُهَيَّأ','MUHAYYA')}</div></div><h1>${title}</h1><div class="report-meta"><bdi class="report-ref" dir="ltr">${ref}</bdi><bdi dir="ltr">${date}</bdi> <span class="status">${a.status==='completed'
       ? tr('مكتمل','Completed')
       : a.status==='verification'
         ? tr('يتطلب التحقق','Requires Verification')
@@ -380,6 +382,7 @@ if(logo){
   logo.style.objectFit = 'contain';
 }
 
+const previewPages:string[]=[];
 const pdf = new jsPDF({
   orientation:'portrait',
   unit:'mm',
@@ -720,7 +723,7 @@ doc.head.appendChild(directionStyle);
 if(ar){
 
   const pattern =
-    /(\\d{4}-\\d{2}-\\d{2}(?:\\s+\\d{2}:\\d{2}\\s*\\(UTC\\+3\\))?|\\d+(?:\\.\\d+)?\\s*[–-]\\s*\\d+(?:\\.\\d+)?%?|\\d+(?:\\.\\d+)?\\s*%)/g;
+    /(\d{4}-\d{2}-\d{2}(?:\s+\d{2}:\d{2}\s*\(UTC\+3\))?|\d+(?:\.\d+)?\s*[–-]\s*\d+(?:\.\d+)?%?|\d+(?:\.\d+)?\s*%)/g;
 
   const walker = doc.createTreeWalker(
     doc.body,
@@ -735,6 +738,7 @@ if(ar){
 
   for(const node of textNodes){
 
+    if(node.parentElement?.closest('[dir="ltr"],.pdf-ltr-value'))continue;
     const text = node.nodeValue || '';
     const matches = Array.from(text.matchAll(pattern));
 
@@ -835,8 +839,10 @@ for(let i=0;i<pages.length;i++){
   const height = canvas.height / canvas.width * 210;
   const scale = Math.min(1,297/height);
 
+  const pageImage=canvas.toDataURL('image/jpeg',0.95);
+  if(preview)previewPages.push(pageImage);
   pdf.addImage(
-    canvas.toDataURL('image/jpeg',0.98),
+    pageImage,
     'JPEG',
     (210-210*scale)/2,
     0,
@@ -845,9 +851,11 @@ for(let i=0;i<pages.length;i++){
   );
 }
 
-pdf.save(`MUHAYYA-Report-${a.id}-${ar?'AR':'EN'}.pdf`);
-
+const filename=`${ref}-${ar?'AR':'EN'}.pdf`;
+const output={filename,pages:previewPages,blob:pdf.output('blob')};
+if(!preview)pdf.save(filename);
 frame.remove();
+return output;
 
 }catch(e){frame.remove();throw e}
 }
